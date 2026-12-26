@@ -1,0 +1,379 @@
+export const RIYADH_TIMEZONE = "Asia/Riyadh";
+
+/**
+ * Returns today's date in Asia/Riyadh as YYYY-MM-DD.
+ */
+export function getRiyadhTodayISO(now: Date = new Date()): string {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: RIYADH_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  return formatter.format(now);
+}
+
+/**
+ * Returns the inclusive 7-day date range ending today in Asia/Riyadh.
+ * Example: if today is 2026-12-26, returns { startDate: "2026-12-20", endDate: "2026-12-26" }.
+ */
+export function getRiyadhLast7DaysRange(now: Date = new Date()): {
+  startDate: string;
+  endDate: string;
+} {
+  const endDate = getRiyadhTodayISO(now);
+  const [yearStr, monthStr, dayStr] = endDate.split("-");
+  const utcDate = new Date(
+    Date.UTC(Number(yearStr), Number(monthStr) - 1, Number(dayStr) - 6)
+  );
+  const startDate = utcDate.toISOString().slice(0, 10);
+  return { startDate, endDate };
+}
+
+export function formatRiyadhDate(
+  value: string | null | undefined,
+  fallback = "غير متوفر"
+): string {
+  if (!value) return fallback;
+  // Handle pure DATE values (YYYY-MM-DD) without shifting timezone
+  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = isDateOnly ? new Date(`${value}T12:00:00+03:00`) : new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+
+  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+    timeZone: RIYADH_TIMEZONE,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
+export function formatRiyadhTime(
+  value: string | null | undefined,
+  fallback = ""
+): string {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+
+  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+    timeZone: RIYADH_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+export function formatRiyadhDateTime(
+  value: string | null | undefined,
+  fallback = "غير متوفر"
+): string {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+
+  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+    timeZone: RIYADH_TIMEZONE,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export function formatSAR(
+  amount: number | string | null | undefined,
+  fallback = "غير متوفر"
+): string {
+  if (amount === null || amount === undefined || amount === "") return fallback;
+  const num = typeof amount === "number" ? amount : Number(amount);
+  if (!Number.isFinite(num)) return fallback;
+
+  return new Intl.NumberFormat("ar-SA-u-nu-latn", {
+    style: "currency",
+    currency: "SAR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(num);
+}
+
+export function formatNullableNumber(
+  value: number | string | null | undefined,
+  fallback = "—"
+): string {
+  if (value === null || value === undefined || value === "") return fallback;
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return fallback;
+
+  return new Intl.NumberFormat("ar-SA-u-nu-latn", {
+    maximumFractionDigits: 2,
+  }).format(num);
+}
+
+export function formatIndexValue(
+  value: number | string | null | undefined,
+  fallback = "—"
+): string {
+  if (value === null || value === undefined || value === "") return fallback;
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return fallback;
+
+  return new Intl.NumberFormat("ar-SA-u-nu-latn", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(num);
+}
+
+export function formatPercent(
+  value: number | string | null | undefined,
+  fallback = "—"
+): string {
+  if (value === null || value === undefined || value === "") return fallback;
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return fallback;
+
+  const formatted = new Intl.NumberFormat("ar-SA-u-nu-latn", {
+    maximumFractionDigits: 1,
+  }).format(num);
+  return `${formatted}%`;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: string | null | undefined): value is string {
+  return typeof value === "string" && UUID_REGEX.test(value.trim());
+}
+
+export function getMepSpecialtyLabel(
+  specialty: string | null | undefined
+): string {
+  switch (specialty) {
+    case "electrical":
+      return "كهرباء";
+    case "mechanical":
+      return "ميكانيكا";
+    case "hvac":
+      return "تكييف وتبريد";
+    case "low_current":
+      return "تيار خفيف";
+    case "data":
+      return "بيانات وشبكات";
+    case "generators":
+      return "مولدات";
+    case "other":
+      return "أخرى";
+    default:
+      return specialty || "—";
+  }
+}
+
+export function getEvmIndexBadgeMeta(value: number | null | undefined): {
+  label: string;
+  badgeClass: string;
+} {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return {
+      label: "—",
+      badgeClass:
+        "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200",
+    };
+  }
+
+  const label = formatIndexValue(value);
+  if (value >= 1) {
+    return {
+      label,
+      badgeClass:
+        "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+    };
+  }
+  if (value >= 0.85) {
+    return {
+      label,
+      badgeClass:
+        "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+    };
+  }
+  return {
+    label,
+    badgeClass: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-200",
+  };
+}
+
+export function getProjectStatusMeta(status: string | null | undefined): {
+  label: string;
+  badgeClass: string;
+  dotClass: string;
+} {
+  if (!status) {
+    return {
+      label: "غير محدد",
+      badgeClass:
+        "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
+      dotClass: "bg-slate-400",
+    };
+  }
+
+  const normalized = status.toLowerCase().trim();
+  switch (normalized) {
+    case "active":
+    case "in_progress":
+    case "ongoing":
+      return {
+        label: "نشط",
+        badgeClass:
+          "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+        dotClass: "bg-emerald-500",
+      };
+    case "completed":
+    case "closed":
+      return {
+        label: "مكتمل",
+        badgeClass: "bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-200",
+        dotClass: "bg-sky-500",
+      };
+    case "on_hold":
+    case "paused":
+    case "planning":
+    case "draft":
+      return {
+        label:
+          normalized === "planning"
+            ? "قيد التخطيط"
+            : normalized === "draft"
+              ? "مسودة"
+              : "معلّق",
+        badgeClass:
+          "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+        dotClass: "bg-amber-500",
+      };
+    case "delayed":
+    case "at_risk":
+    case "cancelled":
+    case "canceled":
+      return {
+        label:
+          normalized === "cancelled" || normalized === "canceled"
+            ? "ملغي"
+            : "متأخر",
+        badgeClass: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-200",
+        dotClass: "bg-red-500",
+      };
+    default:
+      return {
+        label: status,
+        badgeClass:
+          "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
+        dotClass: "bg-slate-400",
+      };
+  }
+}
+
+export function getLogStatusMeta(status: string | null | undefined): {
+  label: string;
+  badgeClass: string;
+  dotClass: string;
+} {
+  switch (status) {
+    case "draft":
+      return {
+        label: "مسودة",
+        badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+        dotClass: "bg-amber-500",
+      };
+    case "approved":
+      return {
+        label: "معتمد",
+        badgeClass:
+          "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+        dotClass: "bg-emerald-500",
+      };
+    case "rejected":
+      return {
+        label: "مرفوض",
+        badgeClass: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-200",
+        dotClass: "bg-red-500",
+      };
+    default:
+      return {
+        label: status || "غير محدد",
+        badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
+        dotClass: "bg-slate-400",
+      };
+  }
+}
+
+export function getReviewStatusMeta(status: string | null | undefined): {
+  label: string;
+  badgeClass: string;
+  dotClass: string;
+} {
+  if (!status) {
+    return {
+      label: "غير متوفر",
+      badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
+      dotClass: "bg-slate-400",
+    };
+  }
+
+  const normalized = status.toLowerCase().trim();
+  if (
+    normalized === "draft" ||
+    normalized === "pending" ||
+    normalized === "needs_review" ||
+    normalized === "in_review"
+  ) {
+    return {
+      label: normalized === "draft" ? "مسودة" : "بانتظار المراجعة",
+      badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+      dotClass: "bg-amber-500",
+    };
+  }
+  if (
+    normalized === "approved" ||
+    normalized === "passed" ||
+    normalized === "reviewed" ||
+    normalized === "completed"
+  ) {
+    return {
+      label: normalized === "approved" ? "معتمد" : "تمت المراجعة",
+      badgeClass:
+        "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+      dotClass: "bg-emerald-500",
+    };
+  }
+  if (
+    normalized === "rejected" ||
+    normalized === "failed" ||
+    normalized === "flagged"
+  ) {
+    return {
+      label: normalized === "rejected" ? "مرفوض" : "يتطلب تصحيح",
+      badgeClass: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-200",
+      dotClass: "bg-red-500",
+    };
+  }
+
+  return {
+    label: status,
+    badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
+    dotClass: "bg-slate-400",
+  };
+}
+
+export function getSourceChannelLabel(channel: string | null | undefined): string {
+  switch (channel) {
+    case "whatsapp":
+      return "واتساب";
+    case "webhook":
+      return "تكامل تلقائي";
+    case "web":
+      return "بوابة الويب";
+    case "manual":
+      return "إدخال يدوي";
+    default:
+      return channel ? channel : "غير محدد";
+  }
+}
