@@ -1,8 +1,11 @@
 import { AssistantChat } from "@/components/AssistantChat";
+import { requirePermission } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default function AssistantPage() {
+export default async function AssistantPage() {
+  await requirePermission("assistant:use", { nextPath: "/assistant" });
+
   const isConfigured = Boolean(process.env.N8N_READ_AGENT_WEBHOOK?.trim());
 
   return (
@@ -12,7 +15,8 @@ export default function AssistantPage() {
           المساعد الذكي
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          استعلام فوري عن حالة يوميات الموقع، العمالة، والمعوقات الميدانية بصلاحية قراءة فقط.
+          استعلام فوري عن حالة يوميات الموقع، العمالة، والمعوقات الميدانية ضمن
+          نطاق صلاحياتك.
         </p>
       </div>
 

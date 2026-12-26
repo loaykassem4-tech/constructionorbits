@@ -280,6 +280,14 @@ export function getLogStatusMeta(status: string | null | undefined): {
     case "draft":
       return {
         label: "مسودة",
+        badgeClass:
+          "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-200",
+        dotClass: "bg-slate-500",
+      };
+    case "submitted":
+    case "pending_approval":
+      return {
+        label: "مقدّم للاعتماد",
         badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
         dotClass: "bg-amber-500",
       };

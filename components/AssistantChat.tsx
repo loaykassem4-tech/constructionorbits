@@ -29,14 +29,16 @@ export function AssistantChat({ isConfigured }: { isConfigured: boolean }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const messageCounterRef = useRef(0);
 
   const sendQuestion = async (rawQuestion: string) => {
     const question = rawQuestion.trim();
     if (!question || loading) return;
 
     setError(null);
+    messageCounterRef.current += 1;
     const userMessage: ChatMessage = {
-      id: `user-${Date.now()}`,
+      id: `user-${messageCounterRef.current}`,
       role: "user",
       content: question,
     };
@@ -73,8 +75,9 @@ export function AssistantChat({ isConfigured }: { isConfigured: boolean }) {
         return;
       }
 
+      messageCounterRef.current += 1;
       const assistantMessage: ChatMessage = {
-        id: `assistant-${Date.now()}`,
+        id: `assistant-${messageCounterRef.current}`,
         role: "assistant",
         content: data.answer,
       };

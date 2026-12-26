@@ -1,14 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  ArrowRight,
-  Calendar,
-  Layers,
-  MapPin,
-} from "lucide-react";
+import { ArrowRight, Calendar, Layers, MapPin } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { EvmIndexBadge, ProjectStatusBadge } from "@/components/StatusBadge";
+import { requirePermission } from "@/lib/auth";
 import { getProjectControlDetail } from "@/lib/data";
 import {
   formatNullableNumber,
@@ -26,7 +22,14 @@ export default async function ProjectDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const result = await getProjectControlDetail(id);
+  const user = await requirePermission("projects:read", {
+    nextPath: `/projects/${id}`,
+  });
+  await requirePermission("financial:read", {
+    nextPath: `/projects/${id}`,
+  });
+
+  const result = await getProjectControlDetail(user, id);
 
   if (result.notFound) {
     notFound();
@@ -102,7 +105,6 @@ export default async function ProjectDetailPage({
 
   return (
     <div className="space-y-6">
-      {/* Back Link */}
       <div>
         <Link
           href="/projects"
@@ -113,7 +115,6 @@ export default async function ProjectDetailPage({
         </Link>
       </div>
 
-      {/* Project Header */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -151,7 +152,6 @@ export default async function ProjectDetailPage({
         </div>
       </div>
 
-      {/* EVM KPI Grid */}
       <section aria-label="مؤشرات القيمة المكتسبة">
         <h2 className="mb-3 text-base font-bold text-slate-900">
           مؤشرات الأداء والقيمة المكتسبة (EVM)
@@ -205,7 +205,6 @@ export default async function ProjectDetailPage({
         </div>
       </section>
 
-      {/* BOQ Control Table */}
       <section className="space-y-3" aria-label="رقابة جدول الكميات">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>

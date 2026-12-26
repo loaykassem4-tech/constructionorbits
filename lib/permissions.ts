@@ -1,0 +1,362 @@
+/**
+ * Single source of truth for Role-Based Access Control (RBAC) across
+ * Sidebar navigation, Pages, Server Actions, and API Route Handlers.
+ *
+ * Deny by default: any role or permission not explicitly granted here is forbidden.
+ */
+
+export const USER_ROLES = [
+  "admin",
+  "pm",
+  "tech_office",
+  "finance",
+  "procurement",
+  "site_engineer",
+] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
+export function isUserRole(value: unknown): value is UserRole {
+  return (
+    typeof value === "string" &&
+    (USER_ROLES as readonly string[]).includes(value)
+  );
+}
+
+export const ROLE_LABELS_AR: Record<UserRole, string> = {
+  admin: "مدير النظام",
+  pm: "مدير المشروع",
+  tech_office: "المكتب الفني",
+  site_engineer: "مهندس الموقع",
+  finance: "المالية",
+  procurement: "المشتريات",
+};
+
+export const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
+  admin: "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/30",
+  pm: "bg-sky-500/15 text-sky-300 ring-1 ring-inset ring-sky-400/30",
+  tech_office:
+    "bg-indigo-500/15 text-indigo-300 ring-1 ring-inset ring-indigo-400/30",
+  finance:
+    "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/30",
+  procurement:
+    "bg-teal-500/15 text-teal-300 ring-1 ring-inset ring-teal-400/30",
+  site_engineer:
+    "bg-slate-500/20 text-slate-200 ring-1 ring-inset ring-slate-400/30",
+};
+
+export const PERMISSIONS = [
+  "overview:view",
+  "overview:full",
+  "overview:site_metrics",
+  "projects:read",
+  "projects:write",
+  "financial:read",
+  "daily_logs:read",
+  "daily_logs:create_own",
+  "daily_logs:submit_own",
+  "daily_logs:submit_unowned",
+  "daily_logs:approve",
+  "daily_logs:simulate_webhook",
+  "quotes:read",
+  "quotes:write",
+  "assistant:use",
+  "users:manage",
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+export interface RoleMatrixRow {
+  overview: "full" | "site_metrics";
+  projects: "full" | "read" | "no";
+  financialEvm: boolean;
+  dailyLogs: "view_approve" | "read" | "create_submit_own";
+  quotes: "full" | "read" | "no";
+  assistant: boolean;
+  users: "manage" | "no";
+}
+
+/**
+ * Exact typed representation of the Section 3 Permission Matrix:
+ *
+ * Role          | Overview     | Projects | Financial/EVM | Daily Logs               | Quotes | Assistant | Users
+ * admin         | full         | full     | yes           | view+approve             | full   | yes       | manage
+ * pm            | full         | full     | yes           | view+approve             | full   | yes       | no
+ * tech_office   | full         | full     | yes           | view+approve             | full   | yes       | no
+ * finance       | full         | read     | yes           | read                     | read   | no        | no
+ * procurement   | full         | read     | yes           | read                     | read   | no        | no
+ * site_engineer | site metrics | no       | NO            | create/submit own drafts | no     | no        | no
+ */
+export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow>>> = {
+  admin: {
+    overview: "full",
+    projects: "full",
+    financialEvm: true,
+    dailyLogs: "view_approve",
+    quotes: "full",
+    assistant: true,
+    users: "manage",
+  },
+  pm: {
+    overview: "full",
+    projects: "full",
+    financialEvm: true,
+    dailyLogs: "view_approve",
+    quotes: "full",
+    assistant: true,
+    users: "no",
+  },
+  tech_office: {
+    overview: "full",
+    projects: "full",
+    financialEvm: true,
+    dailyLogs: "view_approve",
+    quotes: "full",
+    assistant: true,
+    users: "no",
+  },
+  finance: {
+    overview: "full",
+    projects: "read",
+    financialEvm: true,
+    dailyLogs: "read",
+    quotes: "read",
+    assistant: false,
+    users: "no",
+  },
+  procurement: {
+    overview: "full",
+    projects: "read",
+    financialEvm: true,
+    dailyLogs: "read",
+    quotes: "read",
+    assistant: false,
+    users: "no",
+  },
+  site_engineer: {
+    overview: "site_metrics",
+    projects: "no",
+    financialEvm: false,
+    dailyLogs: "create_submit_own",
+    quotes: "no",
+    assistant: false,
+    users: "no",
+  },
+} as const;
+
+function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
+  const granted = new Set<Permission>();
+
+  // Overview
+  granted.add("overview:view");
+  granted.add("overview:site_metrics");
+  if (row.overview === "full") {
+    granted.add("overview:full");
+  }
+
+  // Projects
+  if (row.projects === "full" || row.projects === "read") {
+    granted.add("projects:read");
+  }
+  if (row.projects === "full") {
+    granted.add("projects:write");
+  }
+
+  // Financial / EVM
+  if (row.financialEvm) {
+    granted.add("financial:read");
+  }
+
+  // Daily Logs
+  granted.add("daily_logs:read");
+  if (row.dailyLogs === "create_submit_own") {
+    granted.add("daily_logs:create_own");
+    granted.add("daily_logs:submit_own");
+  }
+  if (row.dailyLogs === "view_approve") {
+    granted.add("daily_logs:approve");
+    granted.add("daily_logs:submit_unowned");
+    granted.add("daily_logs:simulate_webhook");
+  }
+
+  // Quotes
+  if (row.quotes === "full" || row.quotes === "read") {
+    granted.add("quotes:read");
+  }
+  if (row.quotes === "full") {
+    granted.add("quotes:write");
+  }
+
+  // Assistant
+  if (row.assistant) {
+    granted.add("assistant:use");
+  }
+
+  // Users
+  if (row.users === "manage") {
+    granted.add("users:manage");
+  }
+
+  return granted;
+}
+
+const DERIVED_ROLE_PERMISSIONS: Readonly<
+  Record<UserRole, ReadonlySet<Permission>>
+> = {
+  admin: derivePermissionsFromRow(PERMISSION_MATRIX.admin),
+  pm: derivePermissionsFromRow(PERMISSION_MATRIX.pm),
+  tech_office: derivePermissionsFromRow(PERMISSION_MATRIX.tech_office),
+  finance: derivePermissionsFromRow(PERMISSION_MATRIX.finance),
+  procurement: derivePermissionsFromRow(PERMISSION_MATRIX.procurement),
+  site_engineer: derivePermissionsFromRow(PERMISSION_MATRIX.site_engineer),
+};
+
+/**
+ * Deny-by-default permission check.
+ * Unknown/null/invalid roles or unknown permissions always return false.
+ */
+export function hasPermission(
+  role: UserRole | string | null | undefined,
+  permission: Permission
+): boolean {
+  if (!isUserRole(role)) {
+    return false;
+  }
+  if (!(PERMISSIONS as readonly string[]).includes(permission)) {
+    return false;
+  }
+  return DERIVED_ROLE_PERMISSIONS[role].has(permission);
+}
+
+/**
+ * Permissions corresponding to /projects, /quotes, /assistant, and /users.
+ * When a site_engineer opens any of these pages, Section 3 requires redirecting to /daily-logs.
+ */
+const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
+  "projects:read",
+  "projects:write",
+  "financial:read",
+  "quotes:read",
+  "quotes:write",
+  "assistant:use",
+  "users:manage",
+]);
+
+export function shouldRedirectSiteEngineerToDailyLogs(
+  role: UserRole,
+  missingPermission: Permission
+): boolean {
+  return (
+    role === "site_engineer" &&
+    SITE_ENGINEER_REDIRECT_PERMISSIONS.has(missingPermission)
+  );
+}
+
+export interface NavItemDefinition {
+  href: "/" | "/projects" | "/quotes" | "/daily-logs" | "/assistant" | "/users";
+  label: string;
+  requiredPermission: Permission;
+}
+
+export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
+  {
+    href: "/",
+    label: "نظرة عامة",
+    requiredPermission: "overview:view",
+  },
+  {
+    href: "/projects",
+    label: "المشاريع والرقابة",
+    requiredPermission: "projects:read",
+  },
+  {
+    href: "/quotes",
+    label: "مراجعة عروض الأسعار",
+    requiredPermission: "quotes:read",
+  },
+  {
+    href: "/daily-logs",
+    label: "يوميات الموقع",
+    requiredPermission: "daily_logs:read",
+  },
+  {
+    href: "/assistant",
+    label: "المساعد الذكي",
+    requiredPermission: "assistant:use",
+  },
+  {
+    href: "/users",
+    label: "إدارة المستخدمين",
+    requiredPermission: "users:manage",
+  },
+] as const;
+
+export function getPermittedNavItems(
+  role: UserRole
+): readonly NavItemDefinition[] {
+  return SIDEBAR_NAV_ITEMS.filter((item) =>
+    hasPermission(role, item.requiredPermission)
+  );
+}
+
+const DISALLOWED_NEXT_PREFIXES = [
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  "/auth/",
+] as const;
+
+/**
+ * Validates and sanitizes ?next= redirect targets so ONLY internal relative paths are accepted.
+ * Rejects external URLs, protocol-relative URLs (//evil.com), backslashes (/\evil.com),
+ * control characters, and auth route loops.
+ */
+export function sanitizeNextPath(
+  raw: string | null | undefined,
+  fallback = "/"
+): string {
+  if (!raw || typeof raw !== "string") {
+    return fallback;
+  }
+
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > 1024) {
+    return fallback;
+  }
+
+  // Must begin with a single "/" and never "//" or "/\" or contain ASCII control chars / backslashes
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u001F\u007F]/.test(trimmed)
+  ) {
+    return fallback;
+  }
+
+  try {
+    const base = "http://internal.local";
+    const parsed = new URL(trimmed, base);
+    if (parsed.origin !== base) {
+      return fallback;
+    }
+    if (!parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) {
+      return fallback;
+    }
+
+    for (const prefix of DISALLOWED_NEXT_PREFIXES) {
+      if (
+        parsed.pathname === prefix ||
+        parsed.pathname.startsWith(
+          prefix.endsWith("/") ? prefix : `${prefix}/`
+        )
+      ) {
+        return fallback;
+      }
+    }
+
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return fallback;
+  }
+}

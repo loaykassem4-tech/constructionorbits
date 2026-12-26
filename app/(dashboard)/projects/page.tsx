@@ -10,6 +10,7 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { EvmIndexBadge } from "@/components/StatusBadge";
+import { requirePermission } from "@/lib/auth";
 import { getProjectsEvmList } from "@/lib/data";
 import { formatSAR } from "@/lib/format";
 
@@ -28,7 +29,12 @@ function sumNullable(values: Array<number | null>): number | null {
 }
 
 export default async function ProjectsPage() {
-  const { projects, error } = await getProjectsEvmList();
+  const user = await requirePermission("projects:read", {
+    nextPath: "/projects",
+  });
+  await requirePermission("financial:read", { nextPath: "/projects" });
+
+  const { projects, error } = await getProjectsEvmList(user);
 
   const totalContractValue = sumNullable(
     projects.map((p) => p.total_contract_value)
@@ -70,7 +76,6 @@ export default async function ProjectsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           المشاريع والرقابة
@@ -85,7 +90,6 @@ export default async function ProjectsPage() {
         <ErrorBanner message={error} />
       ) : (
         <>
-          {/* Portfolio KPI Cards */}
           <section
             aria-label="ملخص مؤشرات المشاريع"
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -118,7 +122,6 @@ export default async function ProjectsPage() {
             })}
           </section>
 
-          {/* Projects EVM Table */}
           {projects.length === 0 ? (
             <EmptyState
               icon={FolderKanban}

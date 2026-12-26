@@ -2,16 +2,29 @@ import Link from "next/link";
 import { DailyLogsTable } from "@/components/DailyLogsTable";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Pagination } from "@/components/Pagination";
+import { SiteDailyLogModal } from "@/components/SiteDailyLogModal";
 import { TestLogModal } from "@/components/TestLogModal";
-import { getBoqItemsForDailyLogs, getDailyLogsPage } from "@/lib/data";
+import { requirePermission } from "@/lib/auth";
+import {
+  getBoqItemsForDailyLogs,
+  getDailyLogProjectOptions,
+  getDailyLogsPage,
+} from "@/lib/data";
+import { getRiyadhTodayISO } from "@/lib/format";
+import { hasPermission } from "@/lib/permissions";
 import type { SiteDailyLogStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-type FilterValue = "all" | SiteDailyLogStatus;
+type FilterValue = "all" | "draft" | "submitted" | "approved" | "rejected";
 
 function parseStatus(value: string | string[] | undefined): FilterValue {
-  if (value === "draft" || value === "approved" || value === "rejected") {
+  if (
+    value === "draft" ||
+    value === "submitted" ||
+    value === "approved" ||
+    value === "rejected"
+  ) {
     return value;
   }
   return "all";
@@ -28,29 +41,49 @@ export default async function DailyLogsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const user = await requirePermission("daily_logs:read", {
+    nextPath: "/daily-logs",
+  });
   const params = await searchParams;
   const activeStatus = parseStatus(params.status);
   const page = parsePage(params.page);
+  const todayISO = getRiyadhTodayISO();
 
-  const [dailyLogsResult, boqResult] = await Promise.all([
-    getDailyLogsPage({
-      status: activeStatus,
+  const [dailyLogsResult, boqResult, projectsResult] = await Promise.all([
+    getDailyLogsPage(user, {
+      status: activeStatus as SiteDailyLogStatus | "all",
       page,
       pageSize: 20,
     }),
-    getBoqItemsForDailyLogs(),
+    getBoqItemsForDailyLogs(user),
+    getDailyLogProjectOptions(user),
   ]);
 
   const { logs, totalCount, counts, pageSize } = dailyLogsResult;
-  const error = dailyLogsResult.error ?? boqResult.error;
+  const error =
+    dailyLogsResult.error ?? boqResult.error ?? projectsResult.error;
   const boqItems = boqResult.items;
+  const projects = projectsResult.projects;
+
+  const canApprove = hasPermission(user.role, "daily_logs:approve");
+  const canCreateOwn = hasPermission(user.role, "daily_logs:create_own");
+  const canSubmitOwn = hasPermission(user.role, "daily_logs:submit_own");
+  const canSubmitUnowned = hasPermission(
+    user.role,
+    "daily_logs:submit_unowned"
+  );
+  const canSimulateWebhook = hasPermission(
+    user.role,
+    "daily_logs:simulate_webhook"
+  );
 
   const tabs: Array<{ key: FilterValue; label: string; count: number }> = [
     { key: "all", label: "الكل", count: counts.all },
+    { key: "draft", label: "مسودة", count: counts.draft },
     {
-      key: "draft",
-      label: "مسودة (بانتظار الاعتماد)",
-      count: counts.draft,
+      key: "submitted",
+      label: "مقدّم للاعتماد",
+      count: counts.submitted,
     },
     { key: "approved", label: "معتمد", count: counts.approved },
     { key: "rejected", label: "مرفوض", count: counts.rejected },
@@ -58,20 +91,36 @@ export default async function DailyLogsPage({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             يوميات الموقع
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            مراجعة واعتماد تقارير العمل اليومية والعمالة الواردة من المشاريع.
+            {canCreateOwn
+              ? "إنشاء وتقديم تقارير العمل اليومية والعمالة للموقع ومتابعة حالة اعتمادها."
+              : canApprove
+                ? "مراجعة واعتماد أو رفض تقارير العمل اليومية المقدّمة من المواقع."
+                : "استعراض تقارير العمل اليومية والعمالة الواردة من المشاريع (قراءة فقط)."}
           </p>
         </div>
-        <TestLogModal triggerLabel="إرسال يومية تجريبية" />
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {canCreateOwn ? (
+            <SiteDailyLogModal
+              projects={projects}
+              boqItems={boqItems}
+              defaultDate={todayISO}
+              triggerLabel="تسجيل يومية موقع جديدة"
+              triggerVariant="primary"
+            />
+          ) : null}
+          {canSimulateWebhook ? (
+            <TestLogModal triggerLabel="إرسال يومية تجريبية" />
+          ) : null}
+        </div>
       </div>
 
-      {/* Filter Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {tabs.map((tab) => {
           const isActive = activeStatus === tab.key;
@@ -108,7 +157,19 @@ export default async function DailyLogsPage({
         <ErrorBanner message={error} />
       ) : (
         <>
-          <DailyLogsTable logs={logs} boqItems={boqItems} />
+          <DailyLogsTable
+            logs={logs}
+            boqItems={boqItems}
+            projects={projects}
+            defaultDate={todayISO}
+            capabilities={{
+              currentUserId: user.id,
+              canApprove,
+              canCreateOwn,
+              canSubmitOwn,
+              canSubmitUnowned,
+            }}
+          />
           <Pagination
             currentPage={page}
             totalCount={totalCount}

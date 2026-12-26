@@ -1,4 +1,11 @@
-export type SiteDailyLogStatus = "draft" | "approved" | "rejected";
+import type { UserRole } from "./permissions";
+
+export type SiteDailyLogStatus =
+  | "draft"
+  | "submitted"
+  | "pending_approval"
+  | "approved"
+  | "rejected";
 
 export type SourceChannel = "whatsapp" | "webhook" | "web" | "manual";
 
@@ -13,6 +20,12 @@ export interface Project {
   status: string | null;
   is_sandbox: boolean | null;
   created_at: string | null;
+}
+
+export interface ProjectOption {
+  id: string;
+  project_code: string;
+  name: string;
 }
 
 export interface SiteDailyLog {
@@ -31,6 +44,9 @@ export interface SiteDailyLog {
   created_by: string | null;
   approved_by: string | null;
   approved_at: string | null;
+  rejection_reason: string | null;
+  submitted_at: string | null;
+  submitted_by: string | null;
   created_at: string | null;
 }
 
@@ -51,9 +67,30 @@ export interface QuoteAuditReport {
   quote_number_ref: string | null;
 }
 
-export interface OverviewMetrics {
+/**
+ * Full executive overview metrics (includes quote audit counts).
+ * Never queried or serialized for site_engineer.
+ */
+export interface ExecutiveOverviewMetrics {
+  kind: "full";
   totalQuoteAudits: number;
-  pendingDraftLogs: number;
+  pendingReviewLogs: number;
+  approvedLogs: number;
+  laborLast7Days: number;
+  dateRange: {
+    startDate: string;
+    endDate: string;
+  };
+}
+
+/**
+ * Site-only overview metrics for site_engineer.
+ * Contains strictly non-financial site log metrics.
+ */
+export interface SiteOverviewMetrics {
+  kind: "site_only";
+  ownDraftLogs: number;
+  submittedLogs: number;
   approvedLogs: number;
   laborLast7Days: number;
   dateRange: {
@@ -65,6 +102,7 @@ export interface OverviewMetrics {
 export interface DailyLogsCounts {
   all: number;
   draft: number;
+  submitted: number;
   approved: number;
   rejected: number;
 }
@@ -131,4 +169,17 @@ export interface BoqItemControl {
   progress_pct: number | null;
   earned_value_ev: number | null;
   actual_cost_ac: number | null;
+}
+
+export interface ManagedUserRow {
+  id: string;
+  email: string | null;
+  full_name: string;
+  role: UserRole | null;
+  raw_role: string | null;
+  phone: string | null;
+  is_active: boolean;
+  has_profile: boolean;
+  created_at: string | null;
+  last_sign_in_at: string | null;
 }

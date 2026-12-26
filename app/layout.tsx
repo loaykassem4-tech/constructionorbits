@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
 import "./globals.css";
-import { SidebarShell } from "@/components/SidebarShell";
 
 const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
@@ -29,7 +28,7 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className={ibmPlexSansArabic.variable}>
       <body className="min-h-screen bg-[#F8FAFC] font-sans text-slate-900 antialiased">
-        <SidebarShell>{children}</SidebarShell>
+        {children}
       </body>
     </html>
   );

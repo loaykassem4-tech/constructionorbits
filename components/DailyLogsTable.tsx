@@ -8,12 +8,15 @@ import {
   CheckCircle2,
   ClipboardList,
   Loader2,
+  Send,
   Users,
   X,
 } from "lucide-react";
 import {
   approveSiteDailyLog,
   rejectSiteDailyLog,
+  submitOwnDailyLogAction,
+  submitWhatsappDraftLogAction,
 } from "@/app/daily-logs/actions";
 import {
   formatNullableNumber,
@@ -21,8 +24,13 @@ import {
   formatRiyadhTime,
   getSourceChannelLabel,
 } from "@/lib/format";
-import type { BoqItemOption, SiteDailyLogWithProject } from "@/lib/types";
+import type {
+  BoqItemOption,
+  ProjectOption,
+  SiteDailyLogWithProject,
+} from "@/lib/types";
 import { EmptyState } from "./EmptyState";
+import { SiteDailyLogModal } from "./SiteDailyLogModal";
 import { LogStatusBadge } from "./StatusBadge";
 
 interface PendingConfirmation {
@@ -37,13 +45,21 @@ interface ApprovalFormState {
   billedQty: string;
 }
 
+export interface DailyLogsActionCapabilities {
+  currentUserId: string;
+  canApprove: boolean;
+  canCreateOwn: boolean;
+  canSubmitOwn: boolean;
+  canSubmitUnowned: boolean;
+}
+
 function buildInitialApprovalForm(
   log: SiteDailyLogWithProject
 ): ApprovalFormState {
   const executedVal =
     log.executed_qty !== null && log.executed_qty !== undefined
       ? String(log.executed_qty)
-      : "";
+      : "0";
 
   const consultantVal =
     log.consultant_approved_qty !== null &&
@@ -76,9 +92,15 @@ function parseQuantityInput(raw: string): number | null {
 export function DailyLogsTable({
   logs,
   boqItems,
+  projects,
+  defaultDate,
+  capabilities,
 }: {
   logs: SiteDailyLogWithProject[];
   boqItems: BoqItemOption[];
+  projects: ProjectOption[];
+  defaultDate: string;
+  capabilities: DailyLogsActionCapabilities;
 }) {
   const router = useRouter();
   const [confirmState, setConfirmState] = useState<PendingConfirmation | null>(
@@ -90,6 +112,7 @@ export function DailyLogsTable({
     consultantApprovedQty: "",
     billedQty: "0",
   });
+  const [rejectionReason, setRejectionReason] = useState("");
   const [modalError, setModalError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -104,6 +127,8 @@ export function DailyLogsTable({
     setModalError(null);
     if (action === "approve") {
       setApprovalForm(buildInitialApprovalForm(log));
+    } else {
+      setRejectionReason("");
     }
     setConfirmState({ log, action });
   };
@@ -114,10 +139,45 @@ export function DailyLogsTable({
     setModalError(null);
   };
 
-  const modalProjectBoqItems =
-    confirmState?.log.project_id
-      ? boqItems.filter((item) => item.project_id === confirmState.log.project_id)
-      : [];
+  const handleSubmitDraft = async (
+    log: SiteDailyLogWithProject,
+    mode: "own" | "unowned"
+  ) => {
+    if (busyId) return;
+    setBusyId(log.id);
+    setFeedback(null);
+
+    try {
+      const result =
+        mode === "own"
+          ? await submitOwnDailyLogAction(log.id)
+          : await submitWhatsappDraftLogAction(log.id);
+
+      if (result.ok) {
+        setFeedback({ type: "success", message: result.message });
+        router.refresh();
+      } else {
+        setFeedback({
+          type: result.alreadyChanged ? "warning" : "error",
+          message: result.message,
+        });
+        if (result.alreadyChanged) {
+          router.refresh();
+        }
+      }
+    } catch {
+      setFeedback({
+        type: "error",
+        message: "تعذر الاتصال بالخادم لتقديم اليومية.",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const modalProjectBoqItems = confirmState?.log.project_id
+    ? boqItems.filter((item) => item.project_id === confirmState.log.project_id)
+    : [];
 
   const handleConfirmAction = async () => {
     if (!confirmState) return;
@@ -202,11 +262,20 @@ export function DailyLogsTable({
       return;
     }
 
+    const cleanReason = rejectionReason.trim();
+    if (!cleanReason) {
+      setModalError("يجب كتابة سبب الرفض قبل تأكيد رفض التقرير.");
+      return;
+    }
+
     setBusyId(log.id);
     setFeedback(null);
 
     try {
-      const result = await rejectSiteDailyLog(log.id);
+      const result = await rejectSiteDailyLog({
+        id: log.id,
+        reason: cleanReason,
+      });
 
       if (result.ok) {
         setConfirmState(null);
@@ -226,6 +295,124 @@ export function DailyLogsTable({
     } finally {
       setBusyId(null);
     }
+  };
+
+  const showActionsColumn =
+    capabilities.canApprove ||
+    capabilities.canCreateOwn ||
+    capabilities.canSubmitOwn ||
+    capabilities.canSubmitUnowned;
+
+  const renderRowActions = (log: SiteDailyLogWithProject, isMobile = false) => {
+    const isBusy = busyId === log.id;
+    const isOwnLog =
+      Boolean(log.created_by) && log.created_by === capabilities.currentUserId;
+    const isUnownedDraft = log.status === "draft" && log.created_by === null;
+    const isOwnDraft = log.status === "draft" && isOwnLog;
+    const isSubmitted =
+      log.status === "submitted" || log.status === "pending_approval";
+
+    // 1) Own draft -> edit & submit (site_engineer)
+    if (isOwnDraft && (capabilities.canCreateOwn || capabilities.canSubmitOwn)) {
+      return (
+        <div
+          className={`flex flex-wrap items-center gap-2 ${
+            isMobile ? "w-full" : ""
+          }`}
+        >
+          {capabilities.canCreateOwn ? (
+            <SiteDailyLogModal
+              projects={projects}
+              boqItems={boqItems}
+              defaultDate={defaultDate}
+              existingDraft={log}
+              triggerLabel="تعديل"
+              triggerVariant="inline"
+              onSuccess={(msg) => setFeedback({ type: "success", message: msg })}
+            />
+          ) : null}
+          {capabilities.canSubmitOwn ? (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleSubmitDraft(log, "own")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-sky-700 disabled:opacity-50"
+            >
+              {isBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              <span>تقديم للاعتماد</span>
+            </button>
+          ) : null}
+        </div>
+      );
+    }
+
+    // 2) Unowned incoming WhatsApp draft -> reviewer moves to submitted ("تقديم للمراجعة")
+    if (isUnownedDraft && capabilities.canSubmitUnowned) {
+      return (
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => void handleSubmitDraft(log, "unowned")}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-100 disabled:opacity-50"
+        >
+          {isBusy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Send className="h-3.5 w-3.5" />
+          )}
+          <span>تقديم للمراجعة</span>
+        </button>
+      );
+    }
+
+    // 3) Submitted log -> reviewer approves or rejects (never own log)
+    if (isSubmitted && capabilities.canApprove) {
+      if (isOwnLog) {
+        return (
+          <span className="text-xs font-medium text-amber-700">
+            بانتظار مراجع آخر
+          </span>
+        );
+      }
+
+      return (
+        <div
+          className={`flex items-center gap-2 ${isMobile ? "w-full" : ""}`}
+        >
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => openModal(log, "approve")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 ${
+              isMobile ? "flex-1 py-2" : ""
+            }`}
+          >
+            {isBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Check className="h-3.5 w-3.5" />
+            )}
+            <span>اعتماد التقرير</span>
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => openModal(log, "reject")}
+            className={`inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 ${
+              isMobile ? "flex-1 py-2" : ""
+            }`}
+          >
+            <span>رفض</span>
+          </button>
+        </div>
+      );
+    }
+
+    return <span className="text-xs text-slate-400">—</span>;
   };
 
   if (logs.length === 0) {
@@ -282,116 +469,95 @@ export function DailyLogsTable({
                 <th className="whitespace-nowrap px-4 py-3.5">المصدر</th>
                 <th className="whitespace-nowrap px-4 py-3.5">الحالة</th>
                 <th className="px-4 py-3.5">الملاحظات والتفاصيل</th>
-                <th className="whitespace-nowrap px-4 py-3.5">الإجراءات</th>
+                {showActionsColumn ? (
+                  <th className="whitespace-nowrap px-4 py-3.5">الإجراءات</th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {logs.map((log) => {
-                const isDraft = log.status === "draft";
-                const isBusy = busyId === log.id;
-                return (
-                  <tr
-                    key={log.id}
-                    className="align-top transition-colors hover:bg-slate-50/60"
-                  >
-                    <td className="px-4 py-4">
-                      <p className="font-semibold text-slate-900">
-                        {log.project_name || "مشروع غير محدد"}
+              {logs.map((log) => (
+                <tr
+                  key={log.id}
+                  className="align-top transition-colors hover:bg-slate-50/60"
+                >
+                  <td className="px-4 py-4">
+                    <p className="font-semibold text-slate-900">
+                      {log.project_name || "مشروع غير محدد"}
+                    </p>
+                    {log.project_code ? (
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {log.project_code}
                       </p>
-                      {log.project_code ? (
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {log.project_code}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-700">
-                      <div>{formatRiyadhDate(log.log_date)}</div>
-                      {formatRiyadhTime(log.created_at) ? (
-                        <div className="mt-0.5 text-xs text-slate-500">
-                          {formatRiyadhTime(log.created_at)}
-                        </div>
-                      ) : null}
-                    </td>
+                    ) : null}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4 text-slate-700">
+                    <div>{formatRiyadhDate(log.log_date)}</div>
+                    {formatRiyadhTime(log.created_at) ? (
+                      <div className="mt-0.5 text-xs text-slate-500">
+                        {formatRiyadhTime(log.created_at)}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4">
+                    {log.labor_count !== null &&
+                    log.labor_count !== undefined ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-900">
+                        <Users className="h-3.5 w-3.5 text-slate-400" />
+                        {formatNullableNumber(log.labor_count)}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4 text-slate-600">
+                    {getSourceChannelLabel(log.source_channel)}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-4">
+                    <LogStatusBadge status={log.status} />
+                  </td>
+                  <td className="max-w-md px-4 py-4">
+                    {log.notes ? (
+                      <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                        {log.notes}
+                      </p>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                    {log.status === "rejected" && log.rejection_reason ? (
+                      <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-800">
+                        سبب الرفض: {log.rejection_reason}
+                      </p>
+                    ) : null}
+                    {(log.executed_qty !== null ||
+                      log.consultant_approved_qty !== null ||
+                      log.billed_qty !== null) && (
+                      <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
+                        {log.executed_qty !== null && (
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                            المنفذ: {formatNullableNumber(log.executed_qty)}
+                          </span>
+                        )}
+                        {log.consultant_approved_qty !== null && (
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                            معتمد الاستشاري:{" "}
+                            {formatNullableNumber(log.consultant_approved_qty)}
+                          </span>
+                        )}
+                        {log.billed_qty !== null && (
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                            المفوتر: {formatNullableNumber(log.billed_qty)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  {showActionsColumn ? (
                     <td className="whitespace-nowrap px-4 py-4">
-                      {log.labor_count !== null &&
-                      log.labor_count !== undefined ? (
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-900">
-                          <Users className="h-3.5 w-3.5 text-slate-400" />
-                          {formatNullableNumber(log.labor_count)}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
+                      {renderRowActions(log, false)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-600">
-                      {getSourceChannelLabel(log.source_channel)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4">
-                      <LogStatusBadge status={log.status} />
-                    </td>
-                    <td className="max-w-md px-4 py-4">
-                      {log.notes ? (
-                        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
-                          {log.notes}
-                        </p>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                      {(log.executed_qty !== null ||
-                        log.consultant_approved_qty !== null ||
-                        log.billed_qty !== null) && (
-                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
-                          {log.executed_qty !== null && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5">
-                              المنفذ: {formatNullableNumber(log.executed_qty)}
-                            </span>
-                          )}
-                          {log.consultant_approved_qty !== null && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5">
-                              معتمد الاستشاري:{" "}
-                              {formatNullableNumber(log.consultant_approved_qty)}
-                            </span>
-                          )}
-                          {log.billed_qty !== null && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5">
-                              المفوتر: {formatNullableNumber(log.billed_qty)}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-4">
-                      {isDraft ? (
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => openModal(log, "approve")}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {isBusy ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Check className="h-3.5 w-3.5" />
-                            )}
-                            اعتماد التقرير
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => openModal(log, "reject")}
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            رفض
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+                  ) : null}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -399,79 +565,61 @@ export function DailyLogsTable({
 
       {/* Mobile Cards */}
       <div className="space-y-3 md:hidden">
-        {logs.map((log) => {
-          const isDraft = log.status === "draft";
-          const isBusy = busyId === log.id;
-          return (
-            <div
-              key={log.id}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-slate-900">
-                    {log.project_name || "مشروع غير محدد"}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {formatRiyadhDate(log.log_date)}
-                    {formatRiyadhTime(log.created_at)
-                      ? ` • ${formatRiyadhTime(log.created_at)}`
-                      : ""}{" "}
-                    • {getSourceChannelLabel(log.source_channel)}
-                  </p>
-                </div>
-                <LogStatusBadge status={log.status} />
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-800">
-                  <Users className="h-3.5 w-3.5 text-slate-500" />
-                  العمالة:{" "}
-                  {log.labor_count !== null && log.labor_count !== undefined
-                    ? formatNullableNumber(log.labor_count)
-                    : "—"}
-                </span>
-                {log.executed_qty !== null && (
-                  <span className="rounded-lg bg-slate-100 px-2.5 py-1">
-                    المنفذ: {formatNullableNumber(log.executed_qty)}
-                  </span>
-                )}
-              </div>
-
-              {log.notes ? (
-                <p className="mt-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">
-                  {log.notes}
+        {logs.map((log) => (
+          <div
+            key={log.id}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-900">
+                  {log.project_name || "مشروع غير محدد"}
                 </p>
-              ) : null}
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {formatRiyadhDate(log.log_date)}
+                  {formatRiyadhTime(log.created_at)
+                    ? ` • ${formatRiyadhTime(log.created_at)}`
+                    : ""}{" "}
+                  • {getSourceChannelLabel(log.source_channel)}
+                </p>
+              </div>
+              <LogStatusBadge status={log.status} />
+            </div>
 
-              {isDraft && (
-                <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => openModal(log, "approve")}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    {isBusy ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Check className="h-3.5 w-3.5" />
-                    )}
-                    اعتماد التقرير
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => openModal(log, "reject")}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-                  >
-                    رفض
-                  </button>
-                </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-800">
+                <Users className="h-3.5 w-3.5 text-slate-500" />
+                العمالة:{" "}
+                {log.labor_count !== null && log.labor_count !== undefined
+                  ? formatNullableNumber(log.labor_count)
+                  : "—"}
+              </span>
+              {log.executed_qty !== null && (
+                <span className="rounded-lg bg-slate-100 px-2.5 py-1">
+                  المنفذ: {formatNullableNumber(log.executed_qty)}
+                </span>
               )}
             </div>
-          );
-        })}
+
+            {log.notes ? (
+              <p className="mt-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">
+                {log.notes}
+              </p>
+            ) : null}
+
+            {log.status === "rejected" && log.rejection_reason ? (
+              <p className="mt-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                سبب الرفض: {log.rejection_reason}
+              </p>
+            ) : null}
+
+            {showActionsColumn ? (
+              <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3">
+                {renderRowActions(log, true)}
+              </div>
+            ) : null}
+          </div>
+        ))}
       </div>
 
       {/* Confirmation Dialog */}
@@ -496,7 +644,7 @@ export function DailyLogsTable({
                 >
                   {confirmState.action === "approve"
                     ? "اعتماد التقرير اليومي وربطه بجدول الكميات"
-                    : "تأكيد رفض التقرير اليومي"}
+                    : "رفض التقرير اليومي"}
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
                   {confirmState.log.project_name || "مشروع غير محدد"} •{" "}
@@ -642,11 +790,35 @@ export function DailyLogsTable({
                 </p>
               </div>
             ) : (
-              <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                هل أنت متأكد من رفض يومية الموقع لمشروع «
-                {confirmState.log.project_name || "مشروع غير محدد"}» بتاريخ{" "}
-                {formatRiyadhDate(confirmState.log.log_date)}؟
-              </p>
+              <div className="mt-4 space-y-3">
+                <p className="text-sm leading-relaxed text-slate-600">
+                  يرجى توضيح سبب رفض التقرير اليومي لمشروع «
+                  {confirmState.log.project_name || "مشروع غير محدد"}» بتاريخ{" "}
+                  {formatRiyadhDate(confirmState.log.log_date)} ليتم تسجيله في
+                  سجل التدقيق وإبلاغ مهندس الموقع:
+                </p>
+                <div>
+                  <label
+                    htmlFor="reject-reason-input"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  >
+                    سبب الرفض <span className="text-red-600">*</span>
+                  </label>
+                  <textarea
+                    id="reject-reason-input"
+                    rows={3}
+                    required
+                    disabled={Boolean(busyId)}
+                    value={rejectionReason}
+                    onChange={(e) => {
+                      setModalError(null);
+                      setRejectionReason(e.target.value);
+                    }}
+                    placeholder="مثال: الكمية المنفذة غير مطابقة لمحضر الاستلام الميداني..."
+                    className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20 disabled:bg-slate-50"
+                  />
+                </div>
+              </div>
             )}
 
             {modalError ? (
