@@ -1,18 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Calendar, Layers, MapPin } from "lucide-react";
+import { ArrowRight, Calendar, FileSpreadsheet, Layers, MapPin } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { EvmIndexBadge, ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
 import { getProjectControlDetail } from "@/lib/data";
 import {
+  formatBudgetDependentSAR,
   formatNullableNumber,
   formatPercent,
   formatRiyadhDate,
   formatSAR,
   getMepSpecialtyLabel,
+  hasEstablishedBudget,
+  NOT_BUDGETED_LABEL_AR,
+  NOT_BUDGETED_SHORT_AR,
 } from "@/lib/format";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -56,16 +61,23 @@ export default async function ProjectDetailPage({
   }
 
   const { project, boqItems } = result;
+  const canImportBoq = hasPermission(user.role, "boq:import");
+  const isBudgeted = hasEstablishedBudget(project.total_budget_bac);
 
   const cvNegative =
-    project.cost_variance_cv !== null && project.cost_variance_cv < 0;
+    isBudgeted &&
+    project.cost_variance_cv !== null &&
+    project.cost_variance_cv < 0;
   const svNegative =
-    project.schedule_variance_sv !== null && project.schedule_variance_sv < 0;
+    isBudgeted &&
+    project.schedule_variance_sv !== null &&
+    project.schedule_variance_sv < 0;
 
   const currencyKpis: Array<{
     label: string;
     value: string;
     isNegative?: boolean;
+    isMuted?: boolean;
   }> = [
     {
       label: "قيمة العقد",
@@ -73,15 +85,26 @@ export default async function ProjectDetailPage({
     },
     {
       label: "الميزانية (BAC)",
-      value: formatSAR(project.total_budget_bac, "—"),
+      value: isBudgeted
+        ? formatSAR(project.total_budget_bac, "—")
+        : NOT_BUDGETED_LABEL_AR,
+      isMuted: !isBudgeted,
     },
     {
       label: "القيمة المخططة (PV)",
-      value: formatSAR(project.total_pv, "—"),
+      value: formatBudgetDependentSAR(
+        project.total_pv,
+        project.total_budget_bac
+      ),
+      isMuted: !isBudgeted,
     },
     {
       label: "القيمة المكتسبة (EV)",
-      value: formatSAR(project.total_ev, "—"),
+      value: formatBudgetDependentSAR(
+        project.total_ev,
+        project.total_budget_bac
+      ),
+      isMuted: !isBudgeted,
     },
     {
       label: "التكلفة الفعلية (AC)",
@@ -89,17 +112,26 @@ export default async function ProjectDetailPage({
     },
     {
       label: "التكلفة المقدرة عند الإنجاز (EAC)",
-      value: formatSAR(project.eac, "—"),
+      value: formatBudgetDependentSAR(project.eac, project.total_budget_bac),
+      isMuted: !isBudgeted,
     },
     {
       label: "انحراف التكلفة (CV)",
-      value: formatSAR(project.cost_variance_cv, "—"),
+      value: formatBudgetDependentSAR(
+        project.cost_variance_cv,
+        project.total_budget_bac
+      ),
       isNegative: cvNegative,
+      isMuted: !isBudgeted,
     },
     {
       label: "انحراف الجدول (SV)",
-      value: formatSAR(project.schedule_variance_sv, "—"),
+      value: formatBudgetDependentSAR(
+        project.schedule_variance_sv,
+        project.total_budget_bac
+      ),
       isNegative: svNegative,
+      isMuted: !isBudgeted,
     },
   ];
 
@@ -128,6 +160,15 @@ export default async function ProjectDetailPage({
               كود المشروع: {project.project_code}
             </p>
           </div>
+          {canImportBoq ? (
+            <Link
+              href={`/projects/${project.id}/import-boq`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-sky-800"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              <span>استيراد جدول الكميات (BOQ)</span>
+            </Link>
+          ) : null}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
@@ -163,7 +204,13 @@ export default async function ProjectDetailPage({
               className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
             >
               <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
-              <p className="mt-2 text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+              <p
+                className={`mt-2 tracking-tight tabular-nums ${
+                  kpi.isMuted
+                    ? "text-sm font-semibold text-slate-500"
+                    : "text-lg font-bold text-slate-900"
+                }`}
+              >
                 {kpi.value}
               </p>
             </div>
@@ -174,7 +221,7 @@ export default async function ProjectDetailPage({
               مؤشر أداء التكلفة (CPI)
             </p>
             <div className="mt-2.5">
-              <EvmIndexBadge value={project.cpi} />
+              <EvmIndexBadge value={project.cpi} isBudgeted={isBudgeted} />
             </div>
           </div>
 
@@ -183,7 +230,7 @@ export default async function ProjectDetailPage({
               مؤشر أداء الجدول (SPI)
             </p>
             <div className="mt-2.5">
-              <EvmIndexBadge value={project.spi} />
+              <EvmIndexBadge value={project.spi} isBudgeted={isBudgeted} />
             </div>
           </div>
 
@@ -194,8 +241,12 @@ export default async function ProjectDetailPage({
             >
               <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
               <p
-                className={`mt-2 text-lg font-bold tracking-tight tabular-nums ${
-                  kpi.isNegative ? "text-red-600" : "text-slate-900"
+                className={`mt-2 tracking-tight tabular-nums ${
+                  kpi.isMuted
+                    ? "text-sm font-semibold text-slate-500"
+                    : kpi.isNegative
+                      ? "text-lg font-bold text-red-600"
+                      : "text-lg font-bold text-slate-900"
                 }`}
               >
                 {kpi.value}
@@ -338,7 +389,16 @@ export default async function ProjectDetailPage({
                           )}
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-800 tabular-nums">
-                          {formatSAR(item.earned_value_ev, "—")}
+                          {hasEstablishedBudget(item.bac) ? (
+                            formatSAR(item.earned_value_ev, "—")
+                          ) : (
+                            <span
+                              className="text-xs font-medium text-slate-500"
+                              title={NOT_BUDGETED_LABEL_AR}
+                            >
+                              {NOT_BUDGETED_SHORT_AR}
+                            </span>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-800 tabular-nums">
                           {formatSAR(item.actual_cost_ac, "—")}

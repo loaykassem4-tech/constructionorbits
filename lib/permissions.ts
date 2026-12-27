@@ -51,6 +51,7 @@ export const PERMISSIONS = [
   "overview:site_metrics",
   "projects:read",
   "projects:write",
+  "boq:import",
   "financial:read",
   "daily_logs:read",
   "daily_logs:create_own",
@@ -160,6 +161,7 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
   }
   if (row.projects === "full") {
     granted.add("projects:write");
+    granted.add("boq:import");
   }
 
   // Financial / EVM
@@ -235,6 +237,7 @@ export function hasPermission(
 const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "projects:read",
   "projects:write",
+  "boq:import",
   "financial:read",
   "quotes:read",
   "quotes:write",

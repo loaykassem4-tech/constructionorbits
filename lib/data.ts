@@ -8,6 +8,7 @@ import { createSupabaseServerClient } from "./supabase/server";
 import type {
   BoqItemControl,
   BoqItemOption,
+  BoqProjectImportContext,
   DailyLogsCounts,
   ExecutiveOverviewMetrics,
   ProjectEvmItem,
@@ -902,6 +903,123 @@ export async function getProjectControlDetail(
     return {
       project: null,
       boqItems: [],
+      notFound: false,
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+/**
+ * Loads project metadata, current BOQ version summary, and downstream reference counts
+ * (project_activities, site_daily_logs, actual_costs) for the Smart BOQ Importer page.
+ * Note: Database RPC import_project_boq_items enforces these checks authoritatively under lock.
+ */
+export async function getProjectBoqImportContext(
+  caller: AuthenticatedUserProfile,
+  projectId: string
+): Promise<{
+  context: BoqProjectImportContext | null;
+  notFound: boolean;
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "boq:import")) {
+    throw new Error("Forbidden: caller lacks boq:import permission");
+  }
+
+  if (!isValidUuid(projectId)) {
+    return { context: null, notFound: true };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+
+    const { data: projectRow, error: projectErr } = await supabase
+      .from("projects")
+      .select(PROJECT_SUMMARY_COLUMNS)
+      .eq("id", projectId)
+      .maybeSingle();
+
+    if (projectErr) {
+      throw new Error("Database query failed");
+    }
+
+    if (!projectRow) {
+      return { context: null, notFound: true };
+    }
+
+    const { data: boqRows, error: boqErr } = await supabase
+      .from("boq_items")
+      .select("id, version_number")
+      .eq("project_id", projectId);
+
+    if (boqErr) {
+      throw new Error("Database query failed");
+    }
+
+    const allBoqRows = (boqRows ?? []) as Array<{
+      id: string;
+      version_number: number;
+    }>;
+
+    let currentVersion = 0;
+    for (const row of allBoqRows) {
+      if (typeof row.version_number === "number" && row.version_number > currentVersion) {
+        currentVersion = row.version_number;
+      }
+    }
+
+    const currentItemCount =
+      currentVersion > 0
+        ? allBoqRows.filter((r) => r.version_number === currentVersion).length
+        : 0;
+
+    let activities = 0;
+    let dailyLogs = 0;
+    let actualCosts = 0;
+
+    if (allBoqRows.length > 0) {
+      const boqIds = allBoqRows.map((r) => r.id);
+      const [actRes, logRes, costRes] = await Promise.all([
+        supabase
+          .from("project_activities")
+          .select("id", { count: "exact", head: true })
+          .in("boq_item_id", boqIds),
+        supabase
+          .from("site_daily_logs")
+          .select("id", { count: "exact", head: true })
+          .in("boq_item_id", boqIds),
+        supabase
+          .from("actual_costs")
+          .select("id", { count: "exact", head: true })
+          .in("boq_item_id", boqIds),
+      ]);
+
+      if (actRes.error || logRes.error || costRes.error) {
+        throw new Error("Database query failed");
+      }
+
+      activities = actRes.count ?? 0;
+      dailyLogs = logRes.count ?? 0;
+      actualCosts = costRes.count ?? 0;
+    }
+
+    return {
+      context: {
+        project: projectRow as ProjectSummaryBase,
+        currentVersion,
+        currentItemCount,
+        referenceCounts: {
+          activities,
+          dailyLogs,
+          actualCosts,
+        },
+        newVersionBlocked: activities > 0 || dailyLogs > 0 || actualCosts > 0,
+      },
+      notFound: false,
+    };
+  } catch (error) {
+    return {
+      context: null,
       notFound: false,
       error: getSafeArabicErrorMessage(error),
     };

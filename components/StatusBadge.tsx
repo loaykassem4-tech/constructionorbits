@@ -51,12 +51,22 @@ export function ProjectStatusBadge({
 
 export function EvmIndexBadge({
   value,
+  isBudgeted = true,
+  title,
 }: {
   value: number | null | undefined;
+  isBudgeted?: boolean;
+  title?: string;
 }) {
-  const meta = getEvmIndexBadgeMeta(value);
+  const meta = getEvmIndexBadgeMeta(value, { isBudgeted });
   return (
     <span
+      title={
+        title ??
+        (!isBudgeted
+          ? "الميزانية التقديرية (BAC) غير مُعدّة بعد (0 ر.س)"
+          : undefined)
+      }
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${meta.badgeClass}`}
     >
       {meta.label}

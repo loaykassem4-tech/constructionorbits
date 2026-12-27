@@ -116,6 +116,58 @@ export type MepSpecialty =
   | "generators"
   | "other";
 
+export type BoqDiscipline =
+  | "electrical"
+  | "mechanical"
+  | "plumbing"
+  | "fire_fighting"
+  | "low_current"
+  | "civil"
+  | "finishing"
+  | "general";
+
+export type BoqMeasurementType = "quantity" | "lump_sum";
+
+export type BoqImportMode = "initial" | "new_version";
+
+export interface BoqImportItemPayload {
+  item_code: string;
+  title: string;
+  description: string;
+  unit: string;
+  contract_qty: number;
+  contract_unit_price: number;
+  discipline: BoqDiscipline;
+  specialty: MepSpecialty;
+  measurement_type: BoqMeasurementType;
+  is_zero_qty: boolean;
+  section_code: string | null;
+  approved_manufacturers: string | null;
+}
+
+export interface BoqProjectImportContext {
+  project: ProjectSummaryBase;
+  currentVersion: number;
+  currentItemCount: number;
+  referenceCounts: {
+    activities: number;
+    dailyLogs: number;
+    actualCosts: number;
+  };
+  newVersionBlocked: boolean;
+}
+
+export interface BoqImportRpcResult {
+  import_id: string;
+  project_id: string;
+  mode: BoqImportMode;
+  version_number: number;
+  inserted_count: number;
+  zero_qty_count: number;
+  excluded_count: number;
+  total_contract_value: number;
+}
+
 export interface BoqItemOption {
   id: string;
   project_id: string;

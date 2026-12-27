@@ -169,10 +169,47 @@ export function getMepSpecialtyLabel(
   }
 }
 
-export function getEvmIndexBadgeMeta(value: number | null | undefined): {
+export const NOT_BUDGETED_LABEL_AR = "غير مُعدّ ميزانية (N/A)";
+export const NOT_BUDGETED_SHORT_AR = "N/A";
+
+/**
+ * Returns true when a project or BOQ item has an established positive budget (BAC > 0).
+ * Imported BOQs start with budget_unit_cost = 0, so cost-dependent metrics must show N/A.
+ */
+export function hasEstablishedBudget(
+  bac: number | null | undefined
+): boolean {
+  return typeof bac === "number" && Number.isFinite(bac) && bac > 0;
+}
+
+/**
+ * Formats a budget-dependent SAR metric. Returns NOT_BUDGETED_LABEL_AR when BAC <= 0.
+ */
+export function formatBudgetDependentSAR(
+  amount: number | string | null | undefined,
+  bac: number | null | undefined,
+  fallback = NOT_BUDGETED_LABEL_AR
+): string {
+  if (!hasEstablishedBudget(bac)) {
+    return fallback;
+  }
+  return formatSAR(amount, "—");
+}
+
+export function getEvmIndexBadgeMeta(
+  value: number | null | undefined,
+  options?: { isBudgeted?: boolean }
+): {
   label: string;
   badgeClass: string;
 } {
+  if (options?.isBudgeted === false) {
+    return {
+      label: NOT_BUDGETED_SHORT_AR,
+      badgeClass:
+        "bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200",
+    };
+  }
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return {
       label: "—",

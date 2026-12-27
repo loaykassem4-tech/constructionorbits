@@ -12,7 +12,13 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { EvmIndexBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
 import { getProjectsEvmList } from "@/lib/data";
-import { formatSAR } from "@/lib/format";
+import {
+  formatBudgetDependentSAR,
+  formatSAR,
+  hasEstablishedBudget,
+  NOT_BUDGETED_LABEL_AR,
+  NOT_BUDGETED_SHORT_AR,
+} from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +48,7 @@ export default async function ProjectsPage() {
   const totalBudgetBac = sumNullable(projects.map((p) => p.total_budget_bac));
   const totalEv = sumNullable(projects.map((p) => p.total_ev));
   const totalAc = sumNullable(projects.map((p) => p.total_ac));
+  const portfolioHasBudget = hasEstablishedBudget(totalBudgetBac);
 
   const kpis = [
     {
@@ -53,17 +60,23 @@ export default async function ProjectsPage() {
     },
     {
       label: "الميزانية (BAC)",
-      value: formatSAR(totalBudgetBac, "—"),
+      value: portfolioHasBudget
+        ? formatSAR(totalBudgetBac, "—")
+        : NOT_BUDGETED_LABEL_AR,
       icon: Wallet,
       accent: "bg-indigo-50 text-indigo-700 ring-indigo-200/70",
-      subtitle: "إجمالي الميزانية المعتمدة عند الإنجاز",
+      subtitle: portfolioHasBudget
+        ? "إجمالي الميزانية المعتمدة عند الإنجاز"
+        : "لم يتم تسعير تكلفة الميزانية بعد",
     },
     {
       label: "القيمة المكتسبة (EV)",
-      value: formatSAR(totalEv, "—"),
+      value: formatBudgetDependentSAR(totalEv, totalBudgetBac),
       icon: TrendingUp,
       accent: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
-      subtitle: "قيمة الأعمال المنجزة والمعتمدة",
+      subtitle: portfolioHasBudget
+        ? "قيمة الأعمال المنجزة والمعتمدة"
+        : "تعتمد على الميزانية التقديرية (BAC)",
     },
     {
       label: "التكلفة الفعلية (AC)",
@@ -150,10 +163,15 @@ export default async function ProjectsPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {projects.map((project) => {
+                      const isBudgeted = hasEstablishedBudget(
+                        project.total_budget_bac
+                      );
                       const cvNegative =
+                        isBudgeted &&
                         project.cost_variance_cv !== null &&
                         project.cost_variance_cv < 0;
                       const svNegative =
+                        isBudgeted &&
                         project.schedule_variance_sv !== null &&
                         project.schedule_variance_sv < 0;
 
@@ -174,27 +192,50 @@ export default async function ProjectsPage() {
                             {formatSAR(project.total_contract_value, "—")}
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 font-medium text-slate-800 tabular-nums">
-                            {formatSAR(project.total_budget_bac, "—")}
+                            {isBudgeted ? (
+                              formatSAR(project.total_budget_bac, "—")
+                            ) : (
+                              <span
+                                className="text-xs font-medium text-slate-500"
+                                title={NOT_BUDGETED_LABEL_AR}
+                              >
+                                {NOT_BUDGETED_SHORT_AR}
+                              </span>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-4">
-                            <EvmIndexBadge value={project.cpi} />
+                            <EvmIndexBadge
+                              value={project.cpi}
+                              isBudgeted={isBudgeted}
+                            />
                           </td>
                           <td className="whitespace-nowrap px-4 py-4">
-                            <EvmIndexBadge value={project.spi} />
+                            <EvmIndexBadge
+                              value={project.spi}
+                              isBudgeted={isBudgeted}
+                            />
                           </td>
                           <td
                             className={`whitespace-nowrap px-4 py-4 font-medium tabular-nums ${
                               cvNegative ? "text-red-600" : "text-slate-800"
                             }`}
                           >
-                            {formatSAR(project.cost_variance_cv, "—")}
+                            {formatBudgetDependentSAR(
+                              project.cost_variance_cv,
+                              project.total_budget_bac,
+                              NOT_BUDGETED_SHORT_AR
+                            )}
                           </td>
                           <td
                             className={`whitespace-nowrap px-4 py-4 font-medium tabular-nums ${
                               svNegative ? "text-red-600" : "text-slate-800"
                             }`}
                           >
-                            {formatSAR(project.schedule_variance_sv, "—")}
+                            {formatBudgetDependentSAR(
+                              project.schedule_variance_sv,
+                              project.total_budget_bac,
+                              NOT_BUDGETED_SHORT_AR
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-4 py-4">
                             <Link
