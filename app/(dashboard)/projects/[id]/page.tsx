@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Banknote, Calendar, FileDiff, FileSpreadsheet, Layers, MapPin } from "lucide-react";
+import { ArrowRight, Banknote, Calendar, FileDiff, FileSpreadsheet, Layers, MapPin, ReceiptText } from "lucide-react";
 import { BoqMarginRiskAlertsPanel } from "@/components/BoqMarginRiskAlertsPanel";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -207,6 +207,15 @@ export default async function ProjectDetailPage({
               <FileDiff className="h-4 w-4 text-sky-700" />
               <span>أوامر التغيير</span>
             </Link>
+            {canReadCosting ? (
+              <Link
+                href={`/projects/${project.id}/ipcs`}
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+              >
+                <ReceiptText className="h-4 w-4 text-emerald-700" />
+                <span>المستخلصات</span>
+              </Link>
+            ) : null}
             {canImportBoq ? (
               <Link
                 href={`/projects/${project.id}/import-boq`}
