@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Banknote, Calendar, FileDiff, FileSpreadsheet, Layers, MapPin, ReceiptText } from "lucide-react";
+import { ArrowRight, Banknote, Calendar, CalendarClock, FileDiff, FileSpreadsheet, Layers, MapPin, Package, ReceiptText, Wallet } from "lucide-react";
 import { BoqMarginRiskAlertsPanel } from "@/components/BoqMarginRiskAlertsPanel";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -214,6 +214,29 @@ export default async function ProjectDetailPage({
               >
                 <ReceiptText className="h-4 w-4 text-emerald-700" />
                 <span>المستخلصات</span>
+              </Link>
+            ) : null}
+            <Link
+              href={`/projects/${project.id}/activities`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+            >
+              <CalendarClock className="h-4 w-4 text-indigo-700" />
+              <span>الأنشطة</span>
+            </Link>
+            <Link
+              href={`/projects/${project.id}/procurement`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+            >
+              <Package className="h-4 w-4 text-amber-700" />
+              <span>المشتريات</span>
+            </Link>
+            {canReadCosting ? (
+              <Link
+                href={`/projects/${project.id}/actual-costs`}
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+              >
+                <Wallet className="h-4 w-4 text-teal-700" />
+                <span>التكاليف الفعلية</span>
               </Link>
             ) : null}
             {canImportBoq ? (

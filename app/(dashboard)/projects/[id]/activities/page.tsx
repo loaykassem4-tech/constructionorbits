@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowRight } from "lucide-react";
+import { ErrorBanner } from "@/components/ErrorBanner";
+import { ProjectActivitiesClient } from "@/components/ProjectActivitiesClient";
+import { ProjectStatusBadge } from "@/components/StatusBadge";
+import { requirePermission } from "@/lib/auth";
+import {
+  getProductivityRates,
+  getProjectActivities,
+  getProjectControlDetail,
+} from "@/lib/data";
+import { hasPermission } from "@/lib/permissions";
+
+export const dynamic = "force-dynamic";
+
+export default async function ProjectActivitiesPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const user = await requirePermission("projects:read", {
+    nextPath: `/projects/${id}/activities`,
+  });
+
+  const canReadFinancial = hasPermission(user.role, "financial:read");
+  const canWrite = hasPermission(user.role, "projects:write");
+
+  const [detailRes, activitiesRes, ratesRes] = await Promise.all([
+    canReadFinancial
+      ? getProjectControlDetail(user, id)
+      : Promise.resolve({ project: null, boqItems: [], notFound: false }),
+    getProjectActivities(user, id),
+    getProductivityRates(user),
+  ]);
+
+  if (detailRes.notFound) {
+    notFound();
+  }
+
+  const project = detailRes.project;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link
+          href={`/projects/${id}`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
+        >
+          <ArrowRight className="h-4 w-4" />
+          <span>العودة إلى تفاصيل المشروع</span>
+        </Link>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            الأنشطة والجدول الزمني (Activities)
+          </h1>
+          {project ? <ProjectStatusBadge status={project.status} /> : null}
+        </div>
+        {project ? (
+          <p className="mt-1 text-sm text-slate-500">
+            المشروع:{" "}
+            <span className="font-semibold text-slate-700">{project.name}</span>{" "}
+            ({project.project_code})
+          </p>
+        ) : null}
+      </div>
+
+      {activitiesRes.error ? <ErrorBanner message={activitiesRes.error} /> : null}
+      {ratesRes.error ? <ErrorBanner message={ratesRes.error} /> : null}
+
+      <ProjectActivitiesClient
+        projectId={id}
+        activities={activitiesRes.activities}
+        boqItems={detailRes.boqItems}
+        productivityRates={ratesRes.rates}
+        canWrite={canWrite}
+      />
+    </div>
+  );
+}

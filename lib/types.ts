@@ -419,6 +419,14 @@ export interface ProjectActivity {
   updated_at: string;
 }
 
+export interface ProductivityRateOption {
+  id: string;
+  label: string;
+  discipline: string | null;
+  unit: string;
+  daily_rate_per_worker: number | null;
+}
+
 export interface ProcurementItem {
   id: string;
   project_id: string;

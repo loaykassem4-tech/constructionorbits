@@ -24,8 +24,11 @@ import type {
   IpcCertificateWithLines,
   IpcLineItem,
   MaterialPriceCatalogItem,
+  ProcurementItem,
   ProcurementRiskAlert,
   ProcurementRiskStatus,
+  ProductivityRateOption,
+  ProjectActivity,
   ProjectEvmItem,
   ProjectEvmMetrics,
   ProjectEvmSummaryRow,
@@ -1745,6 +1748,203 @@ export async function getProjectCostingHasHistory(
   } catch (error) {
     return {
       hasHistory: false,
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+// ============================================================================
+// F4 Read Helpers: Project Activities, Productivity Rates & Procurement Items
+// ============================================================================
+
+export async function getProjectActivities(
+  caller: AuthenticatedUserProfile,
+  projectId: string
+): Promise<{
+  activities: ProjectActivity[];
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "projects:read")) {
+    throw new Error("Forbidden: caller lacks projects:read permission");
+  }
+
+  if (!isValidUuid(projectId)) {
+    return { activities: [], error: "معرف المشروع غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("project_activities")
+      .select(
+        "id, project_id, boq_item_id, activity_code, wbs_code, floor_zone, activity_name, discipline, boq_weight_pct, unit, planned_qty, planned_cost, duration_days, planned_start, planned_finish, actual_progress_pct, status, productivity_rate_id, planned_man_hours, created_at, updated_at"
+      )
+      .eq("project_id", projectId)
+      .order("activity_code", { ascending: true });
+
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const activities: ProjectActivity[] = (
+      (data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      id: String(row.id ?? ""),
+      project_id: String(row.project_id ?? ""),
+      boq_item_id: typeof row.boq_item_id === "string" ? row.boq_item_id : null,
+      activity_code: String(row.activity_code ?? ""),
+      wbs_code: typeof row.wbs_code === "string" ? row.wbs_code : null,
+      floor_zone: typeof row.floor_zone === "string" ? row.floor_zone : null,
+      activity_name: String(row.activity_name ?? ""),
+      discipline: String(row.discipline ?? "general"),
+      boq_weight_pct: toNullableNumber(row.boq_weight_pct),
+      unit: typeof row.unit === "string" ? row.unit : null,
+      planned_qty: toNullableNumber(row.planned_qty),
+      planned_cost: toNullableNumber(row.planned_cost),
+      duration_days: toNullableNumber(row.duration_days),
+      planned_start:
+        typeof row.planned_start === "string" ? row.planned_start : null,
+      planned_finish:
+        typeof row.planned_finish === "string" ? row.planned_finish : null,
+      actual_progress_pct: toNullableNumber(row.actual_progress_pct),
+      status: String(row.status ?? "not_started"),
+      productivity_rate_id:
+        typeof row.productivity_rate_id === "string"
+          ? row.productivity_rate_id
+          : null,
+      planned_man_hours: toNullableNumber(row.planned_man_hours),
+      created_at: String(row.created_at ?? ""),
+      updated_at: String(row.updated_at ?? ""),
+    }));
+
+    return { activities };
+  } catch (error) {
+    return {
+      activities: [],
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getProductivityRates(
+  caller: AuthenticatedUserProfile
+): Promise<{
+  rates: ProductivityRateOption[];
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "projects:read")) {
+    throw new Error("Forbidden: caller lacks projects:read permission");
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("productivity_rates")
+      .select("*")
+      .limit(500);
+
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const rates: ProductivityRateOption[] = (
+      (data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => {
+      const label =
+        (typeof row.activity_name === "string" && row.activity_name) ||
+        (typeof row.task_name === "string" && row.task_name) ||
+        (typeof row.name === "string" && row.name) ||
+        (typeof row.description === "string" && row.description) ||
+        (typeof row.trade === "string" && row.trade) ||
+        String(row.id ?? "").slice(0, 8);
+      return {
+        id: String(row.id ?? ""),
+        label,
+        discipline:
+          typeof row.discipline === "string" ? row.discipline : null,
+        unit: String(row.unit ?? ""),
+        daily_rate_per_worker: toNullableNumber(row.daily_rate_per_worker),
+      };
+    });
+
+    return { rates };
+  } catch (error) {
+    return {
+      rates: [],
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getProjectProcurementItems(
+  caller: AuthenticatedUserProfile,
+  projectId: string
+): Promise<{
+  items: ProcurementItem[];
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "projects:read")) {
+    throw new Error("Forbidden: caller lacks projects:read permission");
+  }
+
+  if (!isValidUuid(projectId)) {
+    return { items: [], error: "معرف المشروع غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("procurement_items")
+      .select(
+        "id, project_id, activity_id, item_name, discipline, is_long_lead, submittal_date, approval_date, po_number, po_date, supplier_name, expected_delivery_date, actual_delivery_date, status, notes, lead_time_days, required_on_site_date, created_at, updated_at"
+      )
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const items: ProcurementItem[] = (
+      (data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      id: String(row.id ?? ""),
+      project_id: String(row.project_id ?? ""),
+      activity_id: typeof row.activity_id === "string" ? row.activity_id : null,
+      item_name: String(row.item_name ?? ""),
+      discipline: String(row.discipline ?? "general"),
+      is_long_lead: Boolean(row.is_long_lead),
+      submittal_date:
+        typeof row.submittal_date === "string" ? row.submittal_date : null,
+      approval_date:
+        typeof row.approval_date === "string" ? row.approval_date : null,
+      po_number: typeof row.po_number === "string" ? row.po_number : null,
+      po_date: typeof row.po_date === "string" ? row.po_date : null,
+      supplier_name:
+        typeof row.supplier_name === "string" ? row.supplier_name : null,
+      expected_delivery_date:
+        typeof row.expected_delivery_date === "string"
+          ? row.expected_delivery_date
+          : null,
+      actual_delivery_date:
+        typeof row.actual_delivery_date === "string"
+          ? row.actual_delivery_date
+          : null,
+      status: String(row.status ?? "pending_submittal"),
+      notes: typeof row.notes === "string" ? row.notes : null,
+      lead_time_days: toNullableNumber(row.lead_time_days),
+      required_on_site_date:
+        typeof row.required_on_site_date === "string"
+          ? row.required_on_site_date
+          : null,
+      created_at: String(row.created_at ?? ""),
+      updated_at: String(row.updated_at ?? ""),
+    }));
+
+    return { items };
+  } catch (error) {
+    return {
+      items: [],
       error: getSafeArabicErrorMessage(error),
     };
   }
