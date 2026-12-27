@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -64,10 +64,7 @@ export function CreateIpcModal({
   const [vatPct, setVatPct] = useState("15");
   const [lines, setLines] = useState<DraftLine[]>([]);
 
-  const boqById = useMemo(
-    () => new Map(boqOptions.map((b) => [b.boq_item_id, b])),
-    [boqOptions]
-  );
+  const boqById = new Map(boqOptions.map((b) => [b.boq_item_id, b]));
 
   const openModal = () => {
     setError(null);
@@ -108,7 +105,7 @@ export function CreateIpcModal({
     setLines((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const preview = useMemo(() => {
+  const computePreview = () => {
     if (lines.length === 0) {
       return { ok: false as const, error: "أضف بنداً واحداً على الأقل لعرض المعاينة." };
     }
@@ -186,15 +183,9 @@ export function CreateIpcModal({
             : "تعذر حساب المعاينة.",
       };
     }
-  }, [
-    lines,
-    boqById,
-    retentionPct,
-    advanceRecoveryPct,
-    priceReductions,
-    otherWithholdings,
-    vatPct,
-  ]);
+  };
+
+  const preview = computePreview();
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
