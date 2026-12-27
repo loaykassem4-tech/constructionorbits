@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Banknote, Calendar, FileSpreadsheet, Layers, MapPin } from "lucide-react";
+import { ArrowRight, Banknote, Calendar, FileDiff, FileSpreadsheet, Layers, MapPin } from "lucide-react";
 import { BoqMarginRiskAlertsPanel } from "@/components/BoqMarginRiskAlertsPanel";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -199,15 +199,24 @@ export default async function ProjectDetailPage({
               كود المشروع: {project.project_code}
             </p>
           </div>
-          {canImportBoq ? (
+          <div className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/projects/${project.id}/import-boq`}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-sky-800"
+              href={`/projects/${project.id}/change-orders`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
             >
-              <FileSpreadsheet className="h-4 w-4" />
-              <span>استيراد جدول الكميات (BOQ)</span>
+              <FileDiff className="h-4 w-4 text-sky-700" />
+              <span>أوامر التغيير</span>
             </Link>
-          ) : null}
+            {canImportBoq ? (
+              <Link
+                href={`/projects/${project.id}/import-boq`}
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-sky-800"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span>استيراد جدول الكميات (BOQ)</span>
+              </Link>
+            ) : null}
+          </div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">

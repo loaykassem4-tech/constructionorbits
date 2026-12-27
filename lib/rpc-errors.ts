@@ -129,6 +129,10 @@ export function mapRpcErrorToArabic(
       return "يوجد مستخلص مفتوح (مسودة أو مقدم) لهذا المشروع بالفعل.";
     }
 
+    if (trimmed.includes("chk_co_creator_not_approver")) {
+      return "لا يمكن لمنشئ أمر التغيير اعتماده (يجب أن يعتمد من مستخدم آخر).";
+    }
+
     if (trimmed.includes("Could not find the function public.")) {
       return "الإجراء المطلوب غير مفعّل في قاعدة البيانات حالياً.";
     }
