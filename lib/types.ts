@@ -235,3 +235,344 @@ export interface ManagedUserRow {
   created_at: string | null;
   last_sign_in_at: string | null;
 }
+
+// ============================================================================
+// Core Backend Engines (G1–G4) Types
+// ============================================================================
+
+export interface ProjectFinancials {
+  project_id: string;
+  advance_payment_amount: number;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface MaterialPriceCatalogItem {
+  id: string;
+  item_code: string;
+  name_ar: string;
+  name_en: string | null;
+  discipline: string;
+  unit: string;
+  unit_price: number;
+  supplier_name: string | null;
+  effective_date: string;
+  is_active: boolean;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface BoqCostBreakdown {
+  boq_item_id: string;
+  material_unit_cost: number;
+  labor_unit_cost: number;
+  equipment_unit_cost: number;
+  subcontractor_unit_cost: number;
+  waste_pct: number;
+  overhead_pct: number;
+  contingency_pct: number;
+  productivity_rate_id: string | null;
+  notes: string | null;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface BoqCostMaterial {
+  id: string;
+  boq_item_id: string;
+  material_price_id: string;
+  qty_per_unit: number;
+  unit_price_snapshot: number;
+}
+
+export interface BoqMarginRiskAlert {
+  boq_item_id: string;
+  project_id: string;
+  line_uid: string;
+  item_code: string;
+  title: string;
+  unit: string | null;
+  contract_qty: number | null;
+  contract_unit_price: number;
+  contract_total: number | null;
+  budget_unit_cost: number;
+  bac: number | null;
+  total_executed_qty: number;
+  earned_value_ev: number;
+  actual_cost_ac: number;
+  is_unbudgeted: boolean;
+  is_loss_item: boolean;
+  projected_margin_sar: number | null;
+  projected_margin_pct: number | null;
+  is_qty_overrun: boolean;
+  is_cost_overrun: boolean;
+  is_price_drift: boolean;
+}
+
+export type IpcCertificateType = "interim" | "final";
+
+export type IpcCertificateStatus =
+  | "draft"
+  | "submitted"
+  | "approved"
+  | "rejected"
+  | "paid";
+
+export interface IpcCertificate {
+  id: string;
+  project_id: string;
+  ipc_number: number;
+  certificate_type: IpcCertificateType;
+  period_from: string;
+  period_to: string;
+  status: IpcCertificateStatus;
+  retention_pct: number;
+  advance_recovery_pct: number;
+  price_reductions: number;
+  other_withholdings: number;
+  vat_pct: number;
+  gross_amount: number;
+  retention_amount: number;
+  advance_recovery_amount: number;
+  taxable_amount: number;
+  vat_amount: number;
+  net_payable: number;
+  created_by: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  paid_by: string | null;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IpcLineItem {
+  id: string;
+  ipc_id: string;
+  boq_item_id: string;
+  boq_line_uid: string;
+  prev_cumulative_qty: number;
+  current_qty: number;
+  cumulative_qty: number;
+  contract_unit_price: number;
+  current_amount: number;
+}
+
+export interface IpcCertificateWithLines extends IpcCertificate {
+  lines: IpcLineItem[];
+}
+
+export type ProcurementRiskStatus =
+  | "incomplete_data"
+  | "at_risk"
+  | "on_track";
+
+export interface ProcurementRiskAlert {
+  procurement_item_id: string;
+  project_id: string;
+  activity_id: string | null;
+  item_name: string;
+  discipline: string;
+  status: string;
+  po_number: string | null;
+  po_date: string | null;
+  lead_time_days: number | null;
+  required_on_site_date: string | null;
+  expected_delivery: string | null;
+  at_risk_delay_days: number | null;
+  risk_status: ProcurementRiskStatus;
+  is_po_overdue: boolean | null;
+}
+
+export interface ProjectActivity {
+  id: string;
+  project_id: string;
+  boq_item_id: string | null;
+  activity_code: string;
+  wbs_code: string | null;
+  floor_zone: string | null;
+  activity_name: string;
+  discipline: string;
+  boq_weight_pct: number | null;
+  unit: string | null;
+  planned_qty: number | null;
+  planned_cost: number | null;
+  duration_days: number | null;
+  planned_start: string | null;
+  planned_finish: string | null;
+  actual_progress_pct: number | null;
+  status: string;
+  productivity_rate_id: string | null;
+  planned_man_hours: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProcurementItem {
+  id: string;
+  project_id: string;
+  activity_id: string | null;
+  item_name: string;
+  discipline: string;
+  is_long_lead: boolean;
+  submittal_date: string | null;
+  approval_date: string | null;
+  po_number: string | null;
+  po_date: string | null;
+  supplier_name: string | null;
+  expected_delivery_date: string | null;
+  actual_delivery_date: string | null;
+  status: string;
+  notes: string | null;
+  lead_time_days: number | null;
+  required_on_site_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// RPC Input & Output Types
+export interface AddMaterialCatalogPriceInput {
+  p_item_code: string;
+  p_name_ar: string;
+  p_discipline: string;
+  p_unit: string;
+  p_unit_price: number;
+  p_name_en?: string | null;
+  p_supplier_name?: string | null;
+  p_effective_date?: string | null;
+  p_deactivate_previous?: boolean;
+}
+
+export interface UpsertBoqCostBreakdownMaterialInput {
+  material_price_id: string;
+  qty_per_unit: number;
+}
+
+export interface UpsertBoqCostBreakdownInput {
+  p_boq_item_id: string;
+  p_material_unit_cost?: number;
+  p_labor_unit_cost?: number;
+  p_equipment_unit_cost?: number;
+  p_subcontractor_unit_cost?: number;
+  p_waste_pct?: number;
+  p_overhead_pct?: number;
+  p_contingency_pct?: number;
+  p_productivity_rate_id?: string | null;
+  p_notes?: string | null;
+  p_materials?: UpsertBoqCostBreakdownMaterialInput[] | null;
+  p_reason?: string | null;
+}
+
+export interface UpsertBoqCostBreakdownResult {
+  boq_item_id: string;
+  material_unit_cost: number;
+  budget_unit_cost: number;
+}
+
+export interface ApproveChangeOrderItemInput {
+  boq_item_id?: string;
+  item_code?: string;
+  contract_qty?: number;
+  qty_delta?: number;
+  contract_unit_price?: number;
+  unit?: string;
+  title?: string;
+  description?: string;
+  discipline?: BoqDiscipline | string;
+}
+
+export interface ApproveChangeOrderInput {
+  p_change_order_id: string;
+  p_items?: ApproveChangeOrderItemInput[] | null;
+}
+
+export interface ApproveChangeOrderResult {
+  id: string;
+  project_id: string;
+  status: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  affected_boq_items: number;
+}
+
+export interface CreateDraftIpcLineInput {
+  boq_item_id: string;
+  current_qty: number;
+}
+
+export interface CreateDraftIpcInput {
+  p_project_id: string;
+  p_certificate_type: IpcCertificateType;
+  p_period_from: string;
+  p_period_to: string;
+  p_lines: CreateDraftIpcLineInput[];
+  p_retention_pct?: number;
+  p_advance_recovery_pct?: number;
+  p_price_reductions?: number;
+  p_other_withholdings?: number;
+  p_vat_pct?: number;
+}
+
+export interface TransitionIpcStatusInput {
+  p_ipc_id: string;
+  p_next_status: Exclude<IpcCertificateStatus, "draft">;
+  p_reason?: string | null;
+}
+
+export interface CreateProjectWithClientInput {
+  p_project_code: string;
+  p_project_name: string;
+  p_location?: string | null;
+  p_baseline_start_date?: string | null;
+  p_baseline_end_date?: string | null;
+  p_status?: string;
+  p_advance_payment_amount?: number | null;
+  p_client_id?: string | null;
+  p_client_name?: string | null;
+  p_vat_number?: string | null;
+  p_commercial_reg?: string | null;
+  p_client_phone?: string | null;
+  p_client_email?: string | null;
+  p_client_address?: string | null;
+}
+
+export interface UpsertProjectActivityInput {
+  p_project_id: string;
+  p_activity_code: string;
+  p_activity_name: string;
+  p_id?: string | null;
+  p_boq_item_id?: string | null;
+  p_wbs_code?: string | null;
+  p_floor_zone?: string | null;
+  p_discipline?: string;
+  p_boq_weight_pct?: number | null;
+  p_unit?: string | null;
+  p_planned_qty?: number | null;
+  p_planned_cost?: number | null;
+  p_duration_days?: number | null;
+  p_planned_start?: string | null;
+  p_planned_finish?: string | null;
+  p_actual_progress_pct?: number | null;
+  p_status?: string;
+  p_productivity_rate_id?: string | null;
+}
+
+export interface UpsertProcurementItemInput {
+  p_project_id: string;
+  p_item_name: string;
+  p_id?: string | null;
+  p_activity_id?: string | null;
+  p_discipline?: string;
+  p_is_long_lead?: boolean;
+  p_submittal_date?: string | null;
+  p_approval_date?: string | null;
+  p_po_number?: string | null;
+  p_po_date?: string | null;
+  p_supplier_name?: string | null;
+  p_expected_delivery_date?: string | null;
+  p_actual_delivery_date?: string | null;
+  p_status?: string;
+  p_notes?: string | null;
+  p_lead_time_days?: number | null;
+  p_required_on_site_date?: string | null;
+}

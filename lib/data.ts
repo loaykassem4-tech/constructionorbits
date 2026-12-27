@@ -8,12 +8,22 @@ import { createSupabaseServerClient } from "./supabase/server";
 import type {
   BoqItemControl,
   BoqItemOption,
+  BoqMarginRiskAlert,
   BoqProjectImportContext,
   DailyLogsCounts,
   ExecutiveOverviewMetrics,
+  IpcCertificate,
+  IpcCertificateStatus,
+  IpcCertificateType,
+  IpcCertificateWithLines,
+  IpcLineItem,
+  MaterialPriceCatalogItem,
+  ProcurementRiskAlert,
+  ProcurementRiskStatus,
   ProjectEvmItem,
   ProjectEvmMetrics,
   ProjectEvmSummaryRow,
+  ProjectFinancials,
   ProjectOption,
   ProjectSummaryBase,
   QuoteAuditReport,
@@ -1021,6 +1031,365 @@ export async function getProjectBoqImportContext(
     return {
       context: null,
       notFound: false,
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+// ============================================================================
+// Core Backend Engines (G1–G4) Read Helpers
+// ============================================================================
+
+export async function getBoqMarginRiskAlerts(
+  caller: AuthenticatedUserProfile,
+  projectId: string
+): Promise<{
+  alerts: BoqMarginRiskAlert[];
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "costing:read")) {
+    throw new Error("Forbidden: caller lacks costing:read permission");
+  }
+
+  if (!isValidUuid(projectId)) {
+    return { alerts: [], error: "معرف المشروع غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("v_boq_margin_and_risk_alerts")
+      .select(
+        "boq_item_id, project_id, line_uid, item_code, title, unit, contract_qty, contract_unit_price, contract_total, budget_unit_cost, bac, total_executed_qty, earned_value_ev, actual_cost_ac, is_unbudgeted, is_loss_item, projected_margin_sar, projected_margin_pct, is_qty_overrun, is_cost_overrun, is_price_drift"
+      )
+      .eq("project_id", projectId)
+      .order("item_code", { ascending: true });
+
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const alerts = ((data ?? []) as Array<Record<string, unknown>>).map(
+      (row) => ({
+        boq_item_id: String(row.boq_item_id ?? ""),
+        project_id: String(row.project_id ?? ""),
+        line_uid: String(row.line_uid ?? ""),
+        item_code: String(row.item_code ?? ""),
+        title: String(row.title ?? ""),
+        unit: typeof row.unit === "string" ? row.unit : null,
+        contract_qty: toNullableNumber(row.contract_qty),
+        contract_unit_price: toNullableNumber(row.contract_unit_price) ?? 0,
+        contract_total: toNullableNumber(row.contract_total),
+        budget_unit_cost: toNullableNumber(row.budget_unit_cost) ?? 0,
+        bac: toNullableNumber(row.bac),
+        total_executed_qty: toNullableNumber(row.total_executed_qty) ?? 0,
+        earned_value_ev: toNullableNumber(row.earned_value_ev) ?? 0,
+        actual_cost_ac: toNullableNumber(row.actual_cost_ac) ?? 0,
+        is_unbudgeted: Boolean(row.is_unbudgeted),
+        is_loss_item: Boolean(row.is_loss_item),
+        projected_margin_sar: toNullableNumber(row.projected_margin_sar),
+        projected_margin_pct: toNullableNumber(row.projected_margin_pct),
+        is_qty_overrun: Boolean(row.is_qty_overrun),
+        is_cost_overrun: Boolean(row.is_cost_overrun),
+        is_price_drift: Boolean(row.is_price_drift),
+      })
+    );
+
+    return { alerts };
+  } catch (error) {
+    return {
+      alerts: [],
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getProcurementRiskAlerts(
+  caller: AuthenticatedUserProfile,
+  projectId?: string
+): Promise<{
+  alerts: ProcurementRiskAlert[];
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "projects:read")) {
+    throw new Error("Forbidden: caller lacks projects:read permission");
+  }
+
+  if (projectId !== undefined && !isValidUuid(projectId)) {
+    return { alerts: [], error: "معرف المشروع غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    let query = supabase
+      .from("v_procurement_risk_alerts")
+      .select(
+        "procurement_item_id, project_id, activity_id, item_name, discipline, status, po_number, po_date, lead_time_days, required_on_site_date, expected_delivery, at_risk_delay_days, risk_status, is_po_overdue"
+      )
+      .order("required_on_site_date", { ascending: true });
+
+    if (projectId) {
+      query = query.eq("project_id", projectId);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const alerts = ((data ?? []) as Array<Record<string, unknown>>).map(
+      (row) => ({
+        procurement_item_id: String(row.procurement_item_id ?? ""),
+        project_id: String(row.project_id ?? ""),
+        activity_id:
+          typeof row.activity_id === "string" ? row.activity_id : null,
+        item_name: String(row.item_name ?? ""),
+        discipline: String(row.discipline ?? ""),
+        status: String(row.status ?? ""),
+        po_number: typeof row.po_number === "string" ? row.po_number : null,
+        po_date: typeof row.po_date === "string" ? row.po_date : null,
+        lead_time_days: toNullableNumber(row.lead_time_days),
+        required_on_site_date:
+          typeof row.required_on_site_date === "string"
+            ? row.required_on_site_date
+            : null,
+        expected_delivery:
+          typeof row.expected_delivery === "string"
+            ? row.expected_delivery
+            : null,
+        at_risk_delay_days: toNullableNumber(row.at_risk_delay_days),
+        risk_status: String(
+          row.risk_status ?? "incomplete_data"
+        ) as ProcurementRiskStatus,
+        is_po_overdue:
+          typeof row.is_po_overdue === "boolean" ? row.is_po_overdue : null,
+      })
+    );
+
+    return { alerts };
+  } catch (error) {
+    return {
+      alerts: [],
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getMaterialPriceCatalog(
+  caller: AuthenticatedUserProfile,
+  options?: { activeOnly?: boolean }
+): Promise<{
+  items: MaterialPriceCatalogItem[];
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "projects:read")) {
+    throw new Error("Forbidden: caller lacks projects:read permission");
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    let query = supabase
+      .from("material_price_catalog")
+      .select(
+        "id, item_code, name_ar, name_en, discipline, unit, unit_price, supplier_name, effective_date, is_active, updated_by, updated_at"
+      )
+      .order("item_code", { ascending: true })
+      .order("effective_date", { ascending: false });
+
+    if (options?.activeOnly) {
+      query = query.eq("is_active", true);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const items = ((data ?? []) as Array<Record<string, unknown>>).map(
+      (row) => ({
+        id: String(row.id ?? ""),
+        item_code: String(row.item_code ?? ""),
+        name_ar: String(row.name_ar ?? ""),
+        name_en: typeof row.name_en === "string" ? row.name_en : null,
+        discipline: String(row.discipline ?? ""),
+        unit: String(row.unit ?? ""),
+        unit_price: toNullableNumber(row.unit_price) ?? 0,
+        supplier_name:
+          typeof row.supplier_name === "string" ? row.supplier_name : null,
+        effective_date: String(row.effective_date ?? ""),
+        is_active: Boolean(row.is_active),
+        updated_by: String(row.updated_by ?? ""),
+        updated_at: String(row.updated_at ?? ""),
+      })
+    );
+
+    return { items };
+  } catch (error) {
+    return {
+      items: [],
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getIpcCertificates(
+  caller: AuthenticatedUserProfile,
+  projectId: string
+): Promise<{
+  certificates: IpcCertificateWithLines[];
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "costing:read")) {
+    throw new Error("Forbidden: caller lacks costing:read permission");
+  }
+
+  if (!isValidUuid(projectId)) {
+    return { certificates: [], error: "معرف المشروع غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data: certRows, error: certErr } = await supabase
+      .from("ipc_certificates")
+      .select(
+        "id, project_id, ipc_number, certificate_type, period_from, period_to, status, retention_pct, advance_recovery_pct, price_reductions, other_withholdings, vat_pct, gross_amount, retention_amount, advance_recovery_amount, taxable_amount, vat_amount, net_payable, created_by, approved_by, approved_at, paid_by, paid_at, created_at, updated_at"
+      )
+      .eq("project_id", projectId)
+      .order("ipc_number", { ascending: true });
+
+    if (certErr) {
+      throw new Error("Database query failed");
+    }
+
+    const certs: IpcCertificate[] = (
+      (certRows ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      id: String(row.id ?? ""),
+      project_id: String(row.project_id ?? ""),
+      ipc_number: toNullableNumber(row.ipc_number) ?? 0,
+      certificate_type: String(
+        row.certificate_type ?? "interim"
+      ) as IpcCertificateType,
+      period_from: String(row.period_from ?? ""),
+      period_to: String(row.period_to ?? ""),
+      status: String(row.status ?? "draft") as IpcCertificateStatus,
+      retention_pct: toNullableNumber(row.retention_pct) ?? 0,
+      advance_recovery_pct: toNullableNumber(row.advance_recovery_pct) ?? 0,
+      price_reductions: toNullableNumber(row.price_reductions) ?? 0,
+      other_withholdings: toNullableNumber(row.other_withholdings) ?? 0,
+      vat_pct: toNullableNumber(row.vat_pct) ?? 0,
+      gross_amount: toNullableNumber(row.gross_amount) ?? 0,
+      retention_amount: toNullableNumber(row.retention_amount) ?? 0,
+      advance_recovery_amount:
+        toNullableNumber(row.advance_recovery_amount) ?? 0,
+      taxable_amount: toNullableNumber(row.taxable_amount) ?? 0,
+      vat_amount: toNullableNumber(row.vat_amount) ?? 0,
+      net_payable: toNullableNumber(row.net_payable) ?? 0,
+      created_by: String(row.created_by ?? ""),
+      approved_by:
+        typeof row.approved_by === "string" ? row.approved_by : null,
+      approved_at:
+        typeof row.approved_at === "string" ? row.approved_at : null,
+      paid_by: typeof row.paid_by === "string" ? row.paid_by : null,
+      paid_at: typeof row.paid_at === "string" ? row.paid_at : null,
+      created_at: String(row.created_at ?? ""),
+      updated_at: String(row.updated_at ?? ""),
+    }));
+
+    if (certs.length === 0) {
+      return { certificates: [] };
+    }
+
+    const { data: lineRows, error: lineErr } = await supabase
+      .from("ipc_line_items")
+      .select(
+        "id, ipc_id, boq_item_id, boq_line_uid, prev_cumulative_qty, current_qty, cumulative_qty, contract_unit_price, current_amount"
+      )
+      .in(
+        "ipc_id",
+        certs.map((c) => c.id)
+      );
+
+    if (lineErr) {
+      throw new Error("Database query failed");
+    }
+
+    const linesByIpc = new Map<string, IpcLineItem[]>();
+    for (const raw of (lineRows ?? []) as Array<Record<string, unknown>>) {
+      const line: IpcLineItem = {
+        id: String(raw.id ?? ""),
+        ipc_id: String(raw.ipc_id ?? ""),
+        boq_item_id: String(raw.boq_item_id ?? ""),
+        boq_line_uid: String(raw.boq_line_uid ?? ""),
+        prev_cumulative_qty: toNullableNumber(raw.prev_cumulative_qty) ?? 0,
+        current_qty: toNullableNumber(raw.current_qty) ?? 0,
+        cumulative_qty: toNullableNumber(raw.cumulative_qty) ?? 0,
+        contract_unit_price: toNullableNumber(raw.contract_unit_price) ?? 0,
+        current_amount: toNullableNumber(raw.current_amount) ?? 0,
+      };
+      const arr = linesByIpc.get(line.ipc_id) ?? [];
+      arr.push(line);
+      linesByIpc.set(line.ipc_id, arr);
+    }
+
+    return {
+      certificates: certs.map((c) => ({
+        ...c,
+        lines: linesByIpc.get(c.id) ?? [],
+      })),
+    };
+  } catch (error) {
+    return {
+      certificates: [],
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getProjectFinancials(
+  caller: AuthenticatedUserProfile,
+  projectId: string
+): Promise<{
+  financials: ProjectFinancials | null;
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "costing:read")) {
+    throw new Error("Forbidden: caller lacks costing:read permission");
+  }
+
+  if (!isValidUuid(projectId)) {
+    return { financials: null, error: "معرف المشروع غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("project_financials")
+      .select("project_id, advance_payment_amount, updated_by, updated_at")
+      .eq("project_id", projectId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    if (!data) {
+      return { financials: null };
+    }
+
+    const row = data as Record<string, unknown>;
+    return {
+      financials: {
+        project_id: String(row.project_id ?? ""),
+        advance_payment_amount:
+          toNullableNumber(row.advance_payment_amount) ?? 0,
+        updated_by: String(row.updated_by ?? ""),
+        updated_at: String(row.updated_at ?? ""),
+      },
+    };
+  } catch (error) {
+    return {
+      financials: null,
       error: getSafeArabicErrorMessage(error),
     };
   }

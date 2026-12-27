@@ -51,8 +51,16 @@ export const PERMISSIONS = [
   "overview:site_metrics",
   "projects:read",
   "projects:write",
+  "projects:create",
   "boq:import",
   "financial:read",
+  "costing:read",
+  "costing:write",
+  "ipc:create",
+  "ipc:approve",
+  "ipc:pay",
+  "change_orders:approve",
+  "procurement:write",
   "daily_logs:read",
   "daily_logs:create_own",
   "daily_logs:submit_own",
@@ -71,6 +79,10 @@ export interface RoleMatrixRow {
   overview: "full" | "site_metrics";
   projects: "full" | "read" | "no";
   financialEvm: boolean;
+  costing: "write" | "read" | "no";
+  ipc: "full" | "approve" | "pay" | "create" | "no";
+  changeOrdersApprove: boolean;
+  procurementWrite: boolean;
   dailyLogs: "view_approve" | "read" | "create_submit_own";
   quotes: "full" | "read" | "no";
   assistant: boolean;
@@ -93,6 +105,10 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     overview: "full",
     projects: "full",
     financialEvm: true,
+    costing: "write",
+    ipc: "full",
+    changeOrdersApprove: true,
+    procurementWrite: true,
     dailyLogs: "view_approve",
     quotes: "full",
     assistant: true,
@@ -102,6 +118,10 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     overview: "full",
     projects: "full",
     financialEvm: true,
+    costing: "write",
+    ipc: "approve",
+    changeOrdersApprove: true,
+    procurementWrite: true,
     dailyLogs: "view_approve",
     quotes: "full",
     assistant: true,
@@ -111,6 +131,10 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     overview: "full",
     projects: "full",
     financialEvm: true,
+    costing: "write",
+    ipc: "create",
+    changeOrdersApprove: false,
+    procurementWrite: true,
     dailyLogs: "view_approve",
     quotes: "full",
     assistant: true,
@@ -120,6 +144,10 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     overview: "full",
     projects: "read",
     financialEvm: true,
+    costing: "read",
+    ipc: "pay",
+    changeOrdersApprove: false,
+    procurementWrite: false,
     dailyLogs: "read",
     quotes: "read",
     assistant: false,
@@ -129,6 +157,10 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     overview: "full",
     projects: "read",
     financialEvm: true,
+    costing: "no",
+    ipc: "no",
+    changeOrdersApprove: false,
+    procurementWrite: true,
     dailyLogs: "read",
     quotes: "read",
     assistant: false,
@@ -138,6 +170,10 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     overview: "site_metrics",
     projects: "no",
     financialEvm: false,
+    costing: "no",
+    ipc: "no",
+    changeOrdersApprove: false,
+    procurementWrite: false,
     dailyLogs: "create_submit_own",
     quotes: "no",
     assistant: false,
@@ -161,12 +197,40 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
   }
   if (row.projects === "full") {
     granted.add("projects:write");
+    granted.add("projects:create");
     granted.add("boq:import");
   }
 
   // Financial / EVM
   if (row.financialEvm) {
     granted.add("financial:read");
+  }
+
+  // Costing
+  if (row.costing === "read" || row.costing === "write") {
+    granted.add("costing:read");
+  }
+  if (row.costing === "write") {
+    granted.add("costing:write");
+  }
+
+  // IPCs
+  if (row.ipc !== "no") {
+    granted.add("ipc:create");
+  }
+  if (row.ipc === "approve" || row.ipc === "full") {
+    granted.add("ipc:approve");
+  }
+  if (row.ipc === "pay" || row.ipc === "full") {
+    granted.add("ipc:pay");
+  }
+
+  // Change Orders & Procurement
+  if (row.changeOrdersApprove) {
+    granted.add("change_orders:approve");
+  }
+  if (row.procurementWrite) {
+    granted.add("procurement:write");
   }
 
   // Daily Logs

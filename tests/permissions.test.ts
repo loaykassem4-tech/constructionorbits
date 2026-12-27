@@ -51,8 +51,16 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "overview:site_metrics",
       "projects:read",
       "projects:write",
+      "projects:create",
       "boq:import",
       "financial:read",
+      "costing:read",
+      "costing:write",
+      "ipc:create",
+      "ipc:approve",
+      "ipc:pay",
+      "change_orders:approve",
+      "procurement:write",
       "daily_logs:read",
       "daily_logs:approve",
       "daily_logs:submit_unowned",
@@ -68,8 +76,15 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "overview:site_metrics",
       "projects:read",
       "projects:write",
+      "projects:create",
       "boq:import",
       "financial:read",
+      "costing:read",
+      "costing:write",
+      "ipc:create",
+      "ipc:approve",
+      "change_orders:approve",
+      "procurement:write",
       "daily_logs:read",
       "daily_logs:approve",
       "daily_logs:submit_unowned",
@@ -84,8 +99,13 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "overview:site_metrics",
       "projects:read",
       "projects:write",
+      "projects:create",
       "boq:import",
       "financial:read",
+      "costing:read",
+      "costing:write",
+      "ipc:create",
+      "procurement:write",
       "daily_logs:read",
       "daily_logs:approve",
       "daily_logs:submit_unowned",
@@ -100,6 +120,9 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "overview:site_metrics",
       "projects:read",
       "financial:read",
+      "costing:read",
+      "ipc:create",
+      "ipc:pay",
       "daily_logs:read",
       "quotes:read",
     ],
@@ -109,6 +132,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "overview:site_metrics",
       "projects:read",
       "financial:read",
+      "procurement:write",
       "daily_logs:read",
       "quotes:read",
     ],
@@ -135,8 +159,16 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "overview:full",
       "projects:read",
       "projects:write",
+      "projects:create",
       "boq:import",
       "financial:read",
+      "costing:read",
+      "costing:write",
+      "ipc:create",
+      "ipc:approve",
+      "ipc:pay",
+      "change_orders:approve",
+      "procurement:write",
       "daily_logs:approve",
       "daily_logs:submit_unowned",
       "daily_logs:simulate_webhook",
@@ -148,6 +180,37 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
 
     for (const perm of forbiddenForSiteEngineer) {
       expect(hasPermission("site_engineer", perm)).toBe(false);
+    }
+  });
+
+  it("enforces all 8 core backend engine permissions across all 6 roles (48 cases)", () => {
+    const engineMatrix: Record<
+      | "projects:create"
+      | "costing:read"
+      | "costing:write"
+      | "ipc:create"
+      | "ipc:approve"
+      | "ipc:pay"
+      | "change_orders:approve"
+      | "procurement:write",
+      readonly UserRole[]
+    > = {
+      "projects:create": ["admin", "pm", "tech_office"],
+      "costing:read": ["admin", "pm", "tech_office", "finance"],
+      "costing:write": ["admin", "pm", "tech_office"],
+      "ipc:create": ["admin", "pm", "tech_office", "finance"],
+      "ipc:approve": ["admin", "pm"],
+      "ipc:pay": ["admin", "finance"],
+      "change_orders:approve": ["admin", "pm"],
+      "procurement:write": ["admin", "pm", "tech_office", "procurement"],
+    };
+
+    for (const [perm, allowedRoles] of Object.entries(engineMatrix) as Array<
+      [keyof typeof engineMatrix, readonly UserRole[]]
+    >) {
+      for (const role of USER_ROLES) {
+        expect(hasPermission(role, perm)).toBe(allowedRoles.includes(role));
+      }
     }
   });
 
