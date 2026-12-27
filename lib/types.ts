@@ -292,6 +292,10 @@ export interface BoqCostMaterial {
   unit_price_snapshot: number;
 }
 
+export interface BoqCostBreakdownWithMaterials extends BoqCostBreakdown {
+  materials: BoqCostMaterial[];
+}
+
 export interface BoqMarginRiskAlert {
   boq_item_id: string;
   project_id: string;

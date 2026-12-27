@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   Users,
   X,
   type LucideIcon,
@@ -29,6 +30,7 @@ import {
 const NAV_ICONS: Record<NavItemDefinition["href"], LucideIcon> = {
   "/": LayoutDashboard,
   "/projects": FolderKanban,
+  "/materials": Package,
   "/quotes": FileSpreadsheet,
   "/daily-logs": ClipboardList,
   "/assistant": Bot,

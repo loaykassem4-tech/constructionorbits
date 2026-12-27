@@ -342,7 +342,14 @@ export function shouldRedirectSiteEngineerToDailyLogs(
 }
 
 export interface NavItemDefinition {
-  href: "/" | "/projects" | "/quotes" | "/daily-logs" | "/assistant" | "/users";
+  href:
+    | "/"
+    | "/projects"
+    | "/materials"
+    | "/quotes"
+    | "/daily-logs"
+    | "/assistant"
+    | "/users";
   label: string;
   requiredPermission: Permission;
 }
@@ -356,6 +363,11 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
   {
     href: "/projects",
     label: "المشاريع والرقابة",
+    requiredPermission: "projects:read",
+  },
+  {
+    href: "/materials",
+    label: "كتالوج أسعار المواد",
     requiredPermission: "projects:read",
   },
   {

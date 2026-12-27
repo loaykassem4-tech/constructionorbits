@@ -1,11 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Banknote, Calendar, FileSpreadsheet, Layers, MapPin } from "lucide-react";
+import { BoqMarginRiskAlertsPanel } from "@/components/BoqMarginRiskAlertsPanel";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { EvmIndexBadge, ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
-import { getProjectControlDetail, getProjectFinancials } from "@/lib/data";
+import {
+  getBoqMarginRiskAlerts,
+  getMaterialPriceCatalog,
+  getProjectBoqCostBreakdowns,
+  getProjectControlDetail,
+  getProjectCostingHasHistory,
+  getProjectFinancials,
+} from "@/lib/data";
 import {
   formatBudgetDependentSAR,
   formatNullableNumber,
@@ -35,12 +43,28 @@ export default async function ProjectDetailPage({
   });
 
   const canReadCosting = hasPermission(user.role, "costing:read");
+  const canWriteCosting = hasPermission(user.role, "costing:write");
 
-  const [result, financialsRes] = await Promise.all([
+  const [
+    result,
+    financialsRes,
+    marginAlertsRes,
+    costingHistoryRes,
+    catalogRes,
+  ] = await Promise.all([
     getProjectControlDetail(user, id),
     canReadCosting
       ? getProjectFinancials(user, id)
       : Promise.resolve({ financials: null }),
+    canReadCosting
+      ? getBoqMarginRiskAlerts(user, id)
+      : Promise.resolve({ alerts: [] }),
+    canReadCosting
+      ? getProjectCostingHasHistory(user, id)
+      : Promise.resolve({ hasHistory: false }),
+    canWriteCosting
+      ? getMaterialPriceCatalog(user, { activeOnly: true })
+      : Promise.resolve({ items: [] }),
   ]);
 
   if (result.notFound) {
@@ -70,6 +94,14 @@ export default async function ProjectDetailPage({
   const { project, boqItems } = result;
   const canImportBoq = hasPermission(user.role, "boq:import");
   const isBudgeted = hasEstablishedBudget(project.total_budget_bac);
+
+  const breakdownsRes =
+    canReadCosting && boqItems.length > 0
+      ? await getProjectBoqCostBreakdowns(
+          user,
+          boqItems.map((b) => b.boq_item_id)
+        )
+      : { breakdowns: {} };
 
   const cvNegative =
     isBudgeted &&
@@ -275,6 +307,17 @@ export default async function ProjectDetailPage({
           ))}
         </div>
       </section>
+
+      {canReadCosting ? (
+        <BoqMarginRiskAlertsPanel
+          projectId={project.id}
+          alerts={marginAlertsRes.alerts}
+          breakdowns={breakdownsRes.breakdowns}
+          catalogItems={catalogRes.items}
+          hasFinancialHistory={costingHistoryRes.hasHistory}
+          canWriteCosting={canWriteCosting}
+        />
+      ) : null}
 
       <section className="space-y-3" aria-label="رقابة جدول الكميات">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

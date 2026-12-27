@@ -7,6 +7,8 @@ import { SupabaseConfigError } from "./supabase/errors";
 import { createSupabaseServerClient } from "./supabase/server";
 import type {
   ActualCostRow,
+  BoqCostBreakdownWithMaterials,
+  BoqCostMaterial,
   BoqItemControl,
   BoqItemOption,
   BoqMarginRiskAlert,
@@ -1611,6 +1613,138 @@ export async function getProjectActualCosts(
       totalCount: 0,
       page,
       pageSize,
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getProjectBoqCostBreakdowns(
+  caller: AuthenticatedUserProfile,
+  boqItemIds: string[]
+): Promise<{
+  breakdowns: Record<string, BoqCostBreakdownWithMaterials>;
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "costing:read")) {
+    throw new Error("Forbidden: caller lacks costing:read permission");
+  }
+
+  const validIds = boqItemIds.filter((id) => isValidUuid(id));
+  if (validIds.length === 0) {
+    return { breakdowns: {} };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const [breakdownsRes, materialsRes] = await Promise.all([
+      supabase
+        .from("boq_cost_breakdowns")
+        .select(
+          "boq_item_id, material_unit_cost, labor_unit_cost, equipment_unit_cost, subcontractor_unit_cost, waste_pct, overhead_pct, contingency_pct, productivity_rate_id, notes, updated_by, updated_at"
+        )
+        .in("boq_item_id", validIds),
+      supabase
+        .from("boq_cost_materials")
+        .select(
+          "id, boq_item_id, material_price_id, qty_per_unit, unit_price_snapshot"
+        )
+        .in("boq_item_id", validIds),
+    ]);
+
+    if (breakdownsRes.error || materialsRes.error) {
+      throw new Error("Database query failed");
+    }
+
+    const materialsByBoq = new Map<string, BoqCostMaterial[]>();
+    for (const raw of (materialsRes.data ?? []) as Array<
+      Record<string, unknown>
+    >) {
+      const mat: BoqCostMaterial = {
+        id: String(raw.id ?? ""),
+        boq_item_id: String(raw.boq_item_id ?? ""),
+        material_price_id: String(raw.material_price_id ?? ""),
+        qty_per_unit: toNullableNumber(raw.qty_per_unit) ?? 0,
+        unit_price_snapshot: toNullableNumber(raw.unit_price_snapshot) ?? 0,
+      };
+      const arr = materialsByBoq.get(mat.boq_item_id) ?? [];
+      arr.push(mat);
+      materialsByBoq.set(mat.boq_item_id, arr);
+    }
+
+    const map: Record<string, BoqCostBreakdownWithMaterials> = {};
+    for (const raw of (breakdownsRes.data ?? []) as Array<
+      Record<string, unknown>
+    >) {
+      const boqItemId = String(raw.boq_item_id ?? "");
+      map[boqItemId] = {
+        boq_item_id: boqItemId,
+        material_unit_cost: toNullableNumber(raw.material_unit_cost) ?? 0,
+        labor_unit_cost: toNullableNumber(raw.labor_unit_cost) ?? 0,
+        equipment_unit_cost: toNullableNumber(raw.equipment_unit_cost) ?? 0,
+        subcontractor_unit_cost:
+          toNullableNumber(raw.subcontractor_unit_cost) ?? 0,
+        waste_pct: toNullableNumber(raw.waste_pct) ?? 0,
+        overhead_pct: toNullableNumber(raw.overhead_pct) ?? 0,
+        contingency_pct: toNullableNumber(raw.contingency_pct) ?? 0,
+        productivity_rate_id:
+          typeof raw.productivity_rate_id === "string"
+            ? raw.productivity_rate_id
+            : null,
+        notes: typeof raw.notes === "string" ? raw.notes : null,
+        updated_by: String(raw.updated_by ?? ""),
+        updated_at: String(raw.updated_at ?? ""),
+        materials: materialsByBoq.get(boqItemId) ?? [],
+      };
+    }
+
+    return { breakdowns: map };
+  } catch (error) {
+    return {
+      breakdowns: {},
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getProjectCostingHasHistory(
+  caller: AuthenticatedUserProfile,
+  projectId: string
+): Promise<{
+  hasHistory: boolean;
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "costing:read")) {
+    throw new Error("Forbidden: caller lacks costing:read permission");
+  }
+
+  if (!isValidUuid(projectId)) {
+    return { hasHistory: false };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const [costsRes, ipcsRes] = await Promise.all([
+      supabase
+        .from("actual_costs")
+        .select("id", { count: "exact", head: true })
+        .eq("project_id", projectId),
+      supabase
+        .from("ipc_certificates")
+        .select("id", { count: "exact", head: true })
+        .eq("project_id", projectId)
+        .in("status", ["approved", "paid"]),
+    ]);
+
+    if (costsRes.error || ipcsRes.error) {
+      throw new Error("Database query failed");
+    }
+
+    return {
+      hasHistory: (costsRes.count ?? 0) > 0 || (ipcsRes.count ?? 0) > 0,
+    };
+  } catch (error) {
+    return {
+      hasHistory: false,
       error: getSafeArabicErrorMessage(error),
     };
   }

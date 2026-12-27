@@ -230,6 +230,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
     expect(getPermittedNavItems("admin").map((i) => i.href)).toEqual([
       "/",
       "/projects",
+      "/materials",
       "/quotes",
       "/daily-logs",
       "/assistant",
@@ -239,6 +240,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
     expect(getPermittedNavItems("pm").map((i) => i.href)).toEqual([
       "/",
       "/projects",
+      "/materials",
       "/quotes",
       "/daily-logs",
       "/assistant",
@@ -247,6 +249,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
     expect(getPermittedNavItems("tech_office").map((i) => i.href)).toEqual([
       "/",
       "/projects",
+      "/materials",
       "/quotes",
       "/daily-logs",
       "/assistant",
@@ -255,6 +258,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
     expect(getPermittedNavItems("finance").map((i) => i.href)).toEqual([
       "/",
       "/projects",
+      "/materials",
       "/quotes",
       "/daily-logs",
     ]);
@@ -262,6 +266,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
     expect(getPermittedNavItems("procurement").map((i) => i.href)).toEqual([
       "/",
       "/projects",
+      "/materials",
       "/quotes",
       "/daily-logs",
     ]);
