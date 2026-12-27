@@ -7,11 +7,12 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
+import { CreateProjectModal } from "@/components/CreateProjectModal";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { EvmIndexBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
-import { getProjectsEvmList } from "@/lib/data";
+import { getClientOptions, getProjectsEvmList } from "@/lib/data";
 import {
   formatBudgetDependentSAR,
   formatSAR,
@@ -19,6 +20,7 @@ import {
   NOT_BUDGETED_LABEL_AR,
   NOT_BUDGETED_SHORT_AR,
 } from "@/lib/format";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +42,12 @@ export default async function ProjectsPage() {
   });
   await requirePermission("financial:read", { nextPath: "/projects" });
 
-  const { projects, error } = await getProjectsEvmList(user);
+  const canCreateProject = hasPermission(user.role, "projects:create");
+
+  const [{ projects, error }, clientOptionsRes] = await Promise.all([
+    getProjectsEvmList(user),
+    canCreateProject ? getClientOptions(user) : Promise.resolve({ clients: [] }),
+  ]);
 
   const totalContractValue = sumNullable(
     projects.map((p) => p.total_contract_value)
@@ -89,14 +96,19 @@ export default async function ProjectsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          المشاريع والرقابة
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          متابعة الأداء المالي والزمني للمشاريع عبر مؤشرات القيمة المكتسبة (EVM)
-          وضبط بنود جدول الكميات (BOQ).
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            المشاريع والرقابة
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            متابعة الأداء المالي والزمني للمشاريع عبر مؤشرات القيمة المكتسبة (EVM)
+            وضبط بنود جدول الكميات (BOQ).
+          </p>
+        </div>
+        {canCreateProject ? (
+          <CreateProjectModal clients={clientOptionsRes.clients} />
+        ) : null}
       </div>
 
       {error ? (

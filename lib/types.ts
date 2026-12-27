@@ -28,6 +28,13 @@ export interface ProjectOption {
   name: string;
 }
 
+export interface ClientOption {
+  id: string;
+  name: string;
+  vat_number: string | null;
+  commercial_reg: string | null;
+}
+
 export interface SiteDailyLog {
   id: string;
   project_id: string | null;
@@ -575,4 +582,67 @@ export interface UpsertProcurementItemInput {
   p_notes?: string | null;
   p_lead_time_days?: number | null;
   p_required_on_site_date?: string | null;
+}
+
+// ============================================================================
+// Variation Orders (Change Orders) & Actual Costs (Migration 000005)
+// ============================================================================
+
+export type CostCategory =
+  | "material"
+  | "labor"
+  | "equipment"
+  | "subcontractor"
+  | "direct_expense";
+
+export interface ChangeOrderRow {
+  id: string;
+  project_id: string;
+  co_number: string;
+  description: string;
+  schedule_impact_days: number | null;
+  status: SiteDailyLogStatus | null;
+  rejection_reason: string | null;
+  created_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  created_at: string | null;
+}
+
+export interface ActualCostRow {
+  id: string;
+  project_id: string;
+  boq_item_id: string;
+  cost_date: string;
+  category: CostCategory;
+  description: string | null;
+  amount: number;
+  reference_no: string | null;
+  is_accrued: boolean | null;
+  is_installed: boolean | null;
+  status: SiteDailyLogStatus | null;
+  created_by: string | null;
+  approved_by: string | null;
+  created_at: string | null;
+}
+
+export interface CreateChangeOrderInput {
+  p_project_id: string;
+  p_co_number: string;
+  p_description: string;
+  p_schedule_impact_days?: number;
+  p_submit?: boolean;
+}
+
+export interface RecordActualCostInput {
+  p_project_id: string;
+  p_boq_item_id: string;
+  p_cost_date: string;
+  p_category: CostCategory;
+  p_amount: number;
+  p_description?: string | null;
+  p_reference_no?: string | null;
+  p_is_accrued?: boolean;
+  p_is_installed?: boolean;
+  p_idempotency_key?: string | null;
 }

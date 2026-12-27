@@ -1,0 +1,154 @@
+/**
+ * Shared mapper for PostgreSQL / Supabase RPC error messages into clean Arabic UI copy.
+ *
+ * Our Core Backend Engine RPCs raise structured messages in the form:
+ *   "ERROR_CODE: رسالة عربية واضحة"
+ * This helper extracts the Arabic detail when present, and maps common PostgreSQL
+ * constraint/permission errors to safe Arabic fallbacks without leaking internals.
+ */
+
+const KNOWN_STRUCTURED_CODES = new Set([
+  // Auth & RBAC
+  "UNAUTHENTICATED",
+  "FORBIDDEN",
+  "FORBIDDEN_ADVANCE",
+  "SELF_APPROVAL_FORBIDDEN",
+  "CROSS_PROJECT_FORBIDDEN",
+  "FORBIDDEN_DIRECT_VO_APPROVAL",
+  // Common validation
+  "NOT_FOUND",
+  "PROJECT_NOT_FOUND",
+  "CLIENT_NOT_FOUND",
+  "RATE_NOT_FOUND",
+  "MATERIAL_PRICE_NOT_FOUND",
+  "INVALID_PROJECT_INPUT",
+  "INVALID_PROJECT_ID",
+  "INVALID_DATES",
+  "INVALID_ADVANCE_AMOUNT",
+  "CLIENT_XOR_VIOLATION",
+  "CLIENT_REQUIRED",
+  "DUPLICATE_CLIENT_VAT",
+  "DUPLICATE_CLIENT_CR",
+  // Costing & Catalog
+  "INVALID_CATALOG_INPUT",
+  "INVALID_UNIT_PRICE",
+  "INVALID_BOQ_ITEM_ID",
+  "STALE_BOQ_VERSION",
+  "INVALID_COST",
+  "INVALID_PERCENTAGE",
+  "INVALID_PRODUCTIVITY_RATE",
+  "REASON_REQUIRED",
+  "INVALID_MATERIAL_LINK",
+  "IMMUTABLE_CATALOG",
+  "IMMUTABLE_CATALOG_PRICE",
+  // Change Orders & IPCs
+  "INVALID_CHANGE_ORDER_ID",
+  "INVALID_STATUS",
+  "INVALID_QTY",
+  "OMISSION_BELOW_BILLED",
+  "MISSING_ITEM_CODE",
+  "INVALID_VO_LINE",
+  "IMMUTABLE_APPROVED_VO",
+  "INVALID_CERTIFICATE_TYPE",
+  "INVALID_PERIOD",
+  "INVALID_DEDUCTION",
+  "EMPTY_IPC_LINES",
+  "OPEN_IPC_EXISTS",
+  "NO_BOQ_FOUND",
+  "INVALID_IPC_LINE",
+  "DUPLICATE_IPC_LINE",
+  "INVALID_BOQ_ITEM",
+  "OVER_BILLING",
+  "NEGATIVE_TAXABLE_AMOUNT",
+  "NEGATIVE_NET_PAYABLE",
+  "ADVANCE_CAP_EXCEEDED",
+  "INVALID_IPC_ID",
+  "INVALID_IPC_TRANSITION",
+  "IMMUTABLE_IPC",
+  "IMMUTABLE_PAID_IPC",
+  "IMMUTABLE_APPROVED_IPC",
+  "IMMUTABLE_IPC_LINES",
+  // Activities & Procurement
+  "INVALID_ACTIVITY_INPUT",
+  "INVALID_PLANNED_QTY",
+  "UNIT_MISMATCH",
+  "INVALID_PROCUREMENT_INPUT",
+  "INVALID_LEAD_TIME",
+  "DELIVERY_STATUS_MISMATCH",
+  "FUTURE_DELIVERY_DATE",
+  "INVALID_APPROVAL_DATE",
+  "INVALID_ACTIVITY_PROJECT",
+  // Change Orders lifecycle & Actual Costs (000005)
+  "INVALID_CO_NUMBER",
+  "INVALID_CO_DESCRIPTION",
+  "INVALID_SCHEDULE_IMPACT",
+  "INVALID_SUBMIT_FLAG",
+  "DUPLICATE_CO_NUMBER",
+  "PROJECT_NOT_WRITABLE",
+  "INVALID_REASON",
+  "INVALID_AMOUNT",
+  "INVALID_COST_DATE",
+  "INVALID_CATEGORY",
+  "INVALID_BOOL_FLAG",
+  "INVALID_DESCRIPTION",
+  "INVALID_REFERENCE_NO",
+  "IDEMPOTENCY_CONFLICT",
+  "DUPLICATE_REFERENCE_NO",
+  "DUPLICATE_RECORD",
+]);
+
+const DEFAULT_FALLBACK_AR =
+  "تعذر إتمام العملية حالياً. يرجى مراجعة البيانات والمحاولة مرة أخرى.";
+
+export function mapRpcErrorToArabic(
+  error: { message?: string; code?: string } | string | null | undefined,
+  fallback: string = DEFAULT_FALLBACK_AR
+): string {
+  const rawMessage =
+    typeof error === "string" ? error : (error?.message ?? "");
+  const pgCode = typeof error === "object" && error ? error.code : undefined;
+  const trimmed = rawMessage.trim();
+
+  if (trimmed) {
+    const structuredMatch = /^([A-Z0-9_]+):\s*(.+)$/.exec(trimmed);
+    if (structuredMatch) {
+      const [, code, detail] = structuredMatch;
+      if (KNOWN_STRUCTURED_CODES.has(code) && detail.trim().length > 0) {
+        return detail.trim();
+      }
+    }
+
+    if (
+      trimmed.includes("projects_project_code_key") ||
+      (pgCode === "23505" && trimmed.includes("project_code"))
+    ) {
+      return "كود المشروع مستخدم بالفعل لمشروع آخر. يرجى اختيار كود مختلف.";
+    }
+
+    if (trimmed.includes("uq_ipc_one_open_per_project")) {
+      return "يوجد مستخلص مفتوح (مسودة أو مقدم) لهذا المشروع بالفعل.";
+    }
+
+    if (trimmed.includes("Could not find the function public.")) {
+      return "الإجراء المطلوب غير مفعّل في قاعدة البيانات حالياً.";
+    }
+
+    if (pgCode === "42501" || trimmed.toLowerCase().includes("permission denied")) {
+      return "غير مصرح لك بتنفيذ هذا الإجراء.";
+    }
+
+    if (pgCode === "23505") {
+      return "توجد بيانات مكررة تتعارض مع سجل موجود بالفعل.";
+    }
+
+    if (pgCode === "23503") {
+      return "المرجع المحدد غير موجود أو مرتبط بسجلات أخرى.";
+    }
+
+    if (pgCode === "23514") {
+      return "القيم المدخلة لا تستوفي شروط التحقق المطلوبة.";
+    }
+  }
+
+  return fallback;
+}

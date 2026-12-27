@@ -6,10 +6,14 @@ import { hasPermission } from "./permissions";
 import { SupabaseConfigError } from "./supabase/errors";
 import { createSupabaseServerClient } from "./supabase/server";
 import type {
+  ActualCostRow,
   BoqItemControl,
   BoqItemOption,
   BoqMarginRiskAlert,
   BoqProjectImportContext,
+  ChangeOrderRow,
+  ClientOption,
+  CostCategory,
   DailyLogsCounts,
   ExecutiveOverviewMetrics,
   IpcCertificate,
@@ -1390,6 +1394,223 @@ export async function getProjectFinancials(
   } catch (error) {
     return {
       financials: null,
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getClientOptions(
+  caller: AuthenticatedUserProfile
+): Promise<{
+  clients: ClientOption[];
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "projects:create")) {
+    throw new Error("Forbidden: caller lacks projects:create permission");
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("clients")
+      .select("id, name, vat_number, commercial_reg")
+      .order("name", { ascending: true });
+
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const clients = ((data ?? []) as Array<Record<string, unknown>>).map(
+      (row) => ({
+        id: String(row.id ?? ""),
+        name: String(row.name ?? ""),
+        vat_number:
+          typeof row.vat_number === "string" ? row.vat_number : null,
+        commercial_reg:
+          typeof row.commercial_reg === "string" ? row.commercial_reg : null,
+      })
+    );
+
+    return { clients };
+  } catch (error) {
+    return {
+      clients: [],
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getProjectChangeOrders(
+  caller: AuthenticatedUserProfile,
+  projectId: string,
+  options?: { page?: number; pageSize?: number }
+): Promise<{
+  changeOrders: ChangeOrderRow[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "projects:read")) {
+    throw new Error("Forbidden: caller lacks projects:read permission");
+  }
+
+  const pageSize = Math.min(100, Math.max(1, Math.floor(options?.pageSize ?? 25)));
+  const page = Math.max(1, Math.floor(options?.page ?? 1));
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  if (!isValidUuid(projectId)) {
+    return {
+      changeOrders: [],
+      totalCount: 0,
+      page,
+      pageSize,
+      error: "معرف المشروع غير صالح.",
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, count, error } = await supabase
+      .from("change_orders")
+      .select(
+        "id, project_id, co_number, description, schedule_impact_days, status, rejection_reason, created_by, approved_by, approved_at, created_at",
+        { count: "exact" }
+      )
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const changeOrders: ChangeOrderRow[] = (
+      (data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      id: String(row.id ?? ""),
+      project_id: String(row.project_id ?? ""),
+      co_number: String(row.co_number ?? ""),
+      description: String(row.description ?? ""),
+      schedule_impact_days: toNullableNumber(row.schedule_impact_days),
+      status:
+        typeof row.status === "string"
+          ? (row.status as SiteDailyLogStatus)
+          : null,
+      rejection_reason:
+        typeof row.rejection_reason === "string" ? row.rejection_reason : null,
+      created_by: typeof row.created_by === "string" ? row.created_by : null,
+      approved_by:
+        typeof row.approved_by === "string" ? row.approved_by : null,
+      approved_at:
+        typeof row.approved_at === "string" ? row.approved_at : null,
+      created_at: typeof row.created_at === "string" ? row.created_at : null,
+    }));
+
+    return {
+      changeOrders,
+      totalCount: count ?? 0,
+      page,
+      pageSize,
+    };
+  } catch (error) {
+    return {
+      changeOrders: [],
+      totalCount: 0,
+      page,
+      pageSize,
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+export async function getProjectActualCosts(
+  caller: AuthenticatedUserProfile,
+  projectId: string,
+  options?: { page?: number; pageSize?: number }
+): Promise<{
+  actualCosts: ActualCostRow[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  error?: string;
+}> {
+  // Matches tightened DB RLS (admin, pm, tech_office, finance ONLY; blocks procurement & site_engineer)
+  if (!hasPermission(caller.role, "costing:read")) {
+    throw new Error("Forbidden: caller lacks costing:read permission");
+  }
+
+  const pageSize = Math.min(100, Math.max(1, Math.floor(options?.pageSize ?? 25)));
+  const page = Math.max(1, Math.floor(options?.page ?? 1));
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  if (!isValidUuid(projectId)) {
+    return {
+      actualCosts: [],
+      totalCount: 0,
+      page,
+      pageSize,
+      error: "معرف المشروع غير صالح.",
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, count, error } = await supabase
+      .from("actual_costs")
+      .select(
+        "id, project_id, boq_item_id, cost_date, category, description, amount, reference_no, is_accrued, is_installed, status, created_by, approved_by, created_at",
+        { count: "exact" }
+      )
+      .eq("project_id", projectId)
+      .order("cost_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      throw new Error("Database query failed");
+    }
+
+    const actualCosts: ActualCostRow[] = (
+      (data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      id: String(row.id ?? ""),
+      project_id: String(row.project_id ?? ""),
+      boq_item_id: String(row.boq_item_id ?? ""),
+      cost_date: String(row.cost_date ?? ""),
+      category: String(row.category ?? "direct_expense") as CostCategory,
+      description:
+        typeof row.description === "string" ? row.description : null,
+      amount: toNullableNumber(row.amount) ?? 0,
+      reference_no:
+        typeof row.reference_no === "string" ? row.reference_no : null,
+      is_accrued: typeof row.is_accrued === "boolean" ? row.is_accrued : null,
+      is_installed:
+        typeof row.is_installed === "boolean" ? row.is_installed : null,
+      status:
+        typeof row.status === "string"
+          ? (row.status as SiteDailyLogStatus)
+          : null,
+      created_by: typeof row.created_by === "string" ? row.created_by : null,
+      approved_by:
+        typeof row.approved_by === "string" ? row.approved_by : null,
+      created_at: typeof row.created_at === "string" ? row.created_at : null,
+    }));
+
+    return {
+      actualCosts,
+      totalCount: count ?? 0,
+      page,
+      pageSize,
+    };
+  } catch (error) {
+    return {
+      actualCosts: [],
+      totalCount: 0,
+      page,
+      pageSize,
       error: getSafeArabicErrorMessage(error),
     };
   }

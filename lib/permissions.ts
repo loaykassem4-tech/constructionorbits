@@ -59,7 +59,9 @@ export const PERMISSIONS = [
   "ipc:create",
   "ipc:approve",
   "ipc:pay",
+  "change_orders:create",
   "change_orders:approve",
+  "actual_costs:write",
   "procurement:write",
   "daily_logs:read",
   "daily_logs:create_own",
@@ -81,7 +83,9 @@ export interface RoleMatrixRow {
   financialEvm: boolean;
   costing: "write" | "read" | "no";
   ipc: "full" | "approve" | "pay" | "create" | "no";
+  changeOrdersCreate: boolean;
   changeOrdersApprove: boolean;
+  actualCostsWrite: boolean;
   procurementWrite: boolean;
   dailyLogs: "view_approve" | "read" | "create_submit_own";
   quotes: "full" | "read" | "no";
@@ -107,7 +111,9 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     financialEvm: true,
     costing: "write",
     ipc: "full",
+    changeOrdersCreate: true,
     changeOrdersApprove: true,
+    actualCostsWrite: true,
     procurementWrite: true,
     dailyLogs: "view_approve",
     quotes: "full",
@@ -120,7 +126,9 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     financialEvm: true,
     costing: "write",
     ipc: "approve",
+    changeOrdersCreate: true,
     changeOrdersApprove: true,
+    actualCostsWrite: true,
     procurementWrite: true,
     dailyLogs: "view_approve",
     quotes: "full",
@@ -133,7 +141,9 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     financialEvm: true,
     costing: "write",
     ipc: "create",
+    changeOrdersCreate: true,
     changeOrdersApprove: false,
+    actualCostsWrite: false,
     procurementWrite: true,
     dailyLogs: "view_approve",
     quotes: "full",
@@ -146,7 +156,9 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     financialEvm: true,
     costing: "read",
     ipc: "pay",
+    changeOrdersCreate: false,
     changeOrdersApprove: false,
+    actualCostsWrite: true,
     procurementWrite: false,
     dailyLogs: "read",
     quotes: "read",
@@ -159,7 +171,9 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     financialEvm: true,
     costing: "no",
     ipc: "no",
+    changeOrdersCreate: false,
     changeOrdersApprove: false,
+    actualCostsWrite: false,
     procurementWrite: true,
     dailyLogs: "read",
     quotes: "read",
@@ -172,7 +186,9 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     financialEvm: false,
     costing: "no",
     ipc: "no",
+    changeOrdersCreate: false,
     changeOrdersApprove: false,
+    actualCostsWrite: false,
     procurementWrite: false,
     dailyLogs: "create_submit_own",
     quotes: "no",
@@ -225,9 +241,15 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
     granted.add("ipc:pay");
   }
 
-  // Change Orders & Procurement
+  // Change Orders, Actual Costs & Procurement
+  if (row.changeOrdersCreate) {
+    granted.add("change_orders:create");
+  }
   if (row.changeOrdersApprove) {
     granted.add("change_orders:approve");
+  }
+  if (row.actualCostsWrite) {
+    granted.add("actual_costs:write");
   }
   if (row.procurementWrite) {
     granted.add("procurement:write");

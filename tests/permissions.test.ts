@@ -59,7 +59,9 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "ipc:create",
       "ipc:approve",
       "ipc:pay",
+      "change_orders:create",
       "change_orders:approve",
+      "actual_costs:write",
       "procurement:write",
       "daily_logs:read",
       "daily_logs:approve",
@@ -83,7 +85,9 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "costing:write",
       "ipc:create",
       "ipc:approve",
+      "change_orders:create",
       "change_orders:approve",
+      "actual_costs:write",
       "procurement:write",
       "daily_logs:read",
       "daily_logs:approve",
@@ -105,6 +109,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "costing:read",
       "costing:write",
       "ipc:create",
+      "change_orders:create",
       "procurement:write",
       "daily_logs:read",
       "daily_logs:approve",
@@ -123,6 +128,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "costing:read",
       "ipc:create",
       "ipc:pay",
+      "actual_costs:write",
       "daily_logs:read",
       "quotes:read",
     ],
@@ -167,7 +173,9 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "ipc:create",
       "ipc:approve",
       "ipc:pay",
+      "change_orders:create",
       "change_orders:approve",
+      "actual_costs:write",
       "procurement:write",
       "daily_logs:approve",
       "daily_logs:submit_unowned",
@@ -183,7 +191,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
     }
   });
 
-  it("enforces all 8 core backend engine permissions across all 6 roles (48 cases)", () => {
+  it("enforces all 10 core backend engine permissions across all 6 roles (60 cases)", () => {
     const engineMatrix: Record<
       | "projects:create"
       | "costing:read"
@@ -191,7 +199,9 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       | "ipc:create"
       | "ipc:approve"
       | "ipc:pay"
+      | "change_orders:create"
       | "change_orders:approve"
+      | "actual_costs:write"
       | "procurement:write",
       readonly UserRole[]
     > = {
@@ -201,7 +211,9 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "ipc:create": ["admin", "pm", "tech_office", "finance"],
       "ipc:approve": ["admin", "pm"],
       "ipc:pay": ["admin", "finance"],
+      "change_orders:create": ["admin", "pm", "tech_office"],
       "change_orders:approve": ["admin", "pm"],
+      "actual_costs:write": ["admin", "pm", "finance"],
       "procurement:write": ["admin", "pm", "tech_office", "procurement"],
     };
 

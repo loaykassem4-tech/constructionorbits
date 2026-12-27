@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Calendar, FileSpreadsheet, Layers, MapPin } from "lucide-react";
+import { ArrowRight, Banknote, Calendar, FileSpreadsheet, Layers, MapPin } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { EvmIndexBadge, ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
-import { getProjectControlDetail } from "@/lib/data";
+import { getProjectControlDetail, getProjectFinancials } from "@/lib/data";
 import {
   formatBudgetDependentSAR,
   formatNullableNumber,
@@ -34,7 +34,14 @@ export default async function ProjectDetailPage({
     nextPath: `/projects/${id}`,
   });
 
-  const result = await getProjectControlDetail(user, id);
+  const canReadCosting = hasPermission(user.role, "costing:read");
+
+  const [result, financialsRes] = await Promise.all([
+    getProjectControlDetail(user, id),
+    canReadCosting
+      ? getProjectFinancials(user, id)
+      : Promise.resolve({ financials: null }),
+  ]);
 
   if (result.notFound) {
     notFound();
@@ -190,6 +197,19 @@ export default async function ProjectDetailPage({
               {formatRiyadhDate(project.baseline_end_date, "—")}
             </span>
           </span>
+          {canReadCosting ? (
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+              <Banknote className="h-4 w-4 text-emerald-600" />
+              <span>
+                الدفعة المقدمة:{" "}
+                <span className="tabular-nums">
+                  {formatSAR(
+                    financialsRes.financials?.advance_payment_amount ?? 0
+                  )}
+                </span>
+              </span>
+            </span>
+          ) : null}
         </div>
       </div>
 

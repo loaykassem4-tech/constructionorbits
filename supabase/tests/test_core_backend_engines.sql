@@ -792,8 +792,370 @@ BEGIN
     IF v_count <> 4 THEN RAISE EXCEPTION 'FAIL T8d_fin_view: expected 4, got %', v_count; END IF;
   END;
 
+  -- --------------------------------------------------------------------------
+  -- TEST 9 (Migration 000005): Change Orders lifecycle & Actual Costs RPC
+  -- --------------------------------------------------------------------------
   RESET ROLE;
-  RAISE NOTICE 'ALL G1 + G2 + G3 + G4 TESTS PASSED!';
+  DECLARE
+    v_today date := (now() AT TIME ZONE 'Asia/Riyadh')::date;
+    v_t9_proj uuid;
+    v_t9_proj_other uuid;
+    v_t9_proj_null_status uuid;
+    v_t9_proj_closed uuid;
+    v_t9_boq_v1 uuid;
+    v_t9_boq_v2 uuid;
+    v_t9_boq_other uuid;
+    v_t9_co_draft uuid;
+    v_t9_co_sub uuid;
+    v_t9_co_rej uuid;
+    v_t9_co_app uuid;
+    v_t9_ac1 uuid;
+    v_t9_ac2 uuid;
+    v_t9_idem uuid := gen_random_uuid();
+    v_err_msg text;
+  BEGIN
+    INSERT INTO public.projects (client_id, project_code, name, status)
+    VALUES (v_client_id, 'T9-ACTIVE', 'T9 Active Project', 'active')
+    RETURNING id INTO v_t9_proj;
+
+    INSERT INTO public.projects (client_id, project_code, name, status)
+    VALUES (v_client_id, 'T9-OTHER', 'T9 Other Project', 'active')
+    RETURNING id INTO v_t9_proj_other;
+
+    INSERT INTO public.projects (client_id, project_code, name, status)
+    VALUES (v_client_id, 'T9-NULL-STATUS', 'T9 Null Status Project', NULL)
+    RETURNING id INTO v_t9_proj_null_status;
+
+    INSERT INTO public.projects (client_id, project_code, name, status)
+    VALUES (v_client_id, 'T9-CLOSED', 'T9 Closed Project', 'completed')
+    RETURNING id INTO v_t9_proj_closed;
+
+    -- Seed BOQ v1 & v2 on v_t9_proj (disable block trigger only to seed fixture)
+    INSERT INTO public.boq_items (
+      project_id, item_code, specialty, version_number, title, description,
+      unit, contract_qty, contract_unit_price, budget_unit_cost
+    ) VALUES (
+      v_t9_proj, 'T9-01', 'electrical', 1, 'Panel v1', 'Panel v1',
+      'No', 5, 1000, 0
+    ) RETURNING id INTO v_t9_boq_v1;
+
+    ALTER TABLE public.boq_items DISABLE TRIGGER trg_boq_items_block_new_version;
+    INSERT INTO public.boq_items (
+      project_id, item_code, specialty, version_number, title, description,
+      unit, contract_qty, contract_unit_price, budget_unit_cost
+    ) VALUES (
+      v_t9_proj, 'T9-01', 'electrical', 2, 'Panel v2', 'Panel v2',
+      'No', 5, 1000, 0
+    ) RETURNING id INTO v_t9_boq_v2;
+    ALTER TABLE public.boq_items ENABLE TRIGGER trg_boq_items_block_new_version;
+
+    INSERT INTO public.boq_items (
+      project_id, item_code, specialty, version_number, title, description,
+      unit, contract_qty, contract_unit_price, budget_unit_cost
+    ) VALUES (
+      v_t9_proj_other, 'T9-O-01', 'electrical', 1, 'Other Panel', 'Other Panel',
+      'No', 5, 1000, 0
+    ) RETURNING id INTO v_t9_boq_other;
+
+    -- 9a) anon cannot execute any new RPC
+    PERFORM set_config('role', 'anon', true);
+    BEGIN
+      PERFORM public.create_change_order(v_t9_proj, 'CO-ANON', 'Desc');
+      RAISE EXCEPTION 'FAIL T9a_co: anon executed create_change_order';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 100);
+      RAISE EXCEPTION 'FAIL T9a_ac: anon executed record_actual_cost';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    -- 9b) Wrong roles denied
+    PERFORM set_config('role', 'authenticated', true);
+    FOREACH v_i IN ARRAY ARRAY[4, 5, 6] LOOP
+      PERFORM set_config('request.jwt.claim.sub', v_role_ids[v_i]::text, true);
+      PERFORM set_config('request.jwt.claims', json_build_object('sub', v_role_ids[v_i], 'role', 'authenticated')::text, true);
+      BEGIN
+        PERFORM public.create_change_order(v_t9_proj, 'CO-BAD-ROLE', 'Desc');
+        RAISE EXCEPTION 'FAIL T9b_co: % created CO', v_role_names[v_i];
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+    END LOOP;
+
+    FOREACH v_i IN ARRAY ARRAY[3, 5, 6] LOOP
+      PERFORM set_config('request.jwt.claim.sub', v_role_ids[v_i]::text, true);
+      PERFORM set_config('request.jwt.claims', json_build_object('sub', v_role_ids[v_i], 'role', 'authenticated')::text, true);
+      BEGIN
+        PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 100);
+        RAISE EXCEPTION 'FAIL T9b_ac: % recorded actual cost', v_role_names[v_i];
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+    END LOOP;
+
+    -- 9c) Direct table INSERT/UPDATE/DELETE denied for authenticated (even admin)
+    PERFORM set_config('request.jwt.claim.sub', v_admin_id::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin_id, 'role', 'authenticated')::text, true);
+    BEGIN
+      INSERT INTO public.change_orders (project_id, co_number, description, status)
+      VALUES (v_t9_proj, 'CO-DIRECT', 'Direct', 'draft'::public.approval_status);
+      RAISE EXCEPTION 'FAIL T9c_co_dir: direct INSERT change_orders succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+      INSERT INTO public.actual_costs (project_id, boq_item_id, cost_date, category, amount)
+      VALUES (v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 100);
+      RAISE EXCEPTION 'FAIL T9c_ac_dir: direct INSERT actual_costs succeeded';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    -- 9d) Change order create: NULL inputs, NULL/closed project status, case/space duplicate
+    PERFORM set_config('request.jwt.claim.sub', v_tech_id::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_tech_id, 'role', 'authenticated')::text, true);
+
+    BEGIN
+      PERFORM public.create_change_order(v_t9_proj, 'CO-NULL', 'Desc', NULL, true);
+      RAISE EXCEPTION 'FAIL T9d_null_days';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.create_change_order(v_t9_proj, 'CO-NULL', 'Desc', 0, NULL);
+      RAISE EXCEPTION 'FAIL T9d_null_submit';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.create_change_order(v_t9_proj, 'CO-NEG', 'Desc', -1, true);
+      RAISE EXCEPTION 'FAIL T9d_neg_days';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.create_change_order(v_t9_proj_null_status, 'CO-NS', 'Desc', 0, true);
+      RAISE EXCEPTION 'FAIL T9d_null_status';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.create_change_order(v_t9_proj_closed, 'CO-CL', 'Desc', 0, true);
+      RAISE EXCEPTION 'FAIL T9d_closed_status';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
+    -- Valid draft CO and submitted CO
+    v_t9_co_draft := public.create_change_order(v_t9_proj, '  CO-100  ', 'Draft CO', 2, false);
+    v_t9_co_sub := public.create_change_order(v_t9_proj, 'CO-101', 'Submitted CO', 3, true);
+
+    -- Duplicate differing only in case or whitespace rejected
+    BEGIN
+      PERFORM public.create_change_order(v_t9_proj, 'co-100', 'Dup case', 0, true);
+      RAISE EXCEPTION 'FAIL T9d_dup_case';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.create_change_order(v_t9_proj, '  co-101 ', 'Dup space', 0, true);
+      RAISE EXCEPTION 'FAIL T9d_dup_space';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+
+    -- Submit draft -> submitted works; submit already submitted fails
+    PERFORM public.submit_change_order(v_t9_co_draft);
+    BEGIN
+      PERFORM public.submit_change_order(v_t9_co_draft);
+      RAISE EXCEPTION 'FAIL T9e_resubmit';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
+    -- tech_office cannot reject CO
+    BEGIN
+      PERFORM public.reject_change_order(v_t9_co_draft, 'Not allowed');
+      RAISE EXCEPTION 'FAIL T9e_tech_rej';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    -- 9f) Creator cannot approve own CO (even admin!)
+    PERFORM set_config('request.jwt.claim.sub', v_admin_id::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin_id, 'role', 'authenticated')::text, true);
+    v_t9_co_app := public.create_change_order(v_t9_proj, 'CO-102', 'Admin created', 0, true);
+    BEGIN
+      PERFORM public.approve_change_order(v_t9_co_app);
+      RAISE EXCEPTION 'FAIL T9f_self_approve: creator approved own CO';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
+    -- Reject from submitted works with reason; leaves approved_by/at NULL
+    v_t9_co_rej := public.create_change_order(v_t9_proj, 'CO-103', 'To reject', 0, true);
+    BEGIN
+      PERFORM public.reject_change_order(v_t9_co_rej, '   ');
+      RAISE EXCEPTION 'FAIL T9f_blank_reason';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+    PERFORM public.reject_change_order(v_t9_co_rej, 'Budget exceeded');
+    IF (SELECT rejection_reason FROM public.change_orders WHERE id = v_t9_co_rej) <> 'Budget exceeded'
+       OR (SELECT approved_by FROM public.change_orders WHERE id = v_t9_co_rej) IS NOT NULL THEN
+      RAISE EXCEPTION 'FAIL T9f_rej_fields';
+    END IF;
+
+    -- Submit & reject from wrong statuses (rejected & approved) fail
+    BEGIN
+      PERFORM public.submit_change_order(v_t9_co_rej);
+      RAISE EXCEPTION 'FAIL T9f_sub_rej';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.reject_change_order(v_t9_co_rej, 'Again');
+      RAISE EXCEPTION 'FAIL T9f_rej_rej';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
+    -- PM approves tech_office CO, then cannot submit or reject approved CO
+    PERFORM set_config('request.jwt.claim.sub', v_pm_id::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_pm_id, 'role', 'authenticated')::text, true);
+    PERFORM public.approve_change_order(v_t9_co_sub);
+    BEGIN
+      PERFORM public.submit_change_order(v_t9_co_sub);
+      RAISE EXCEPTION 'FAIL T9f_sub_app';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.reject_change_order(v_t9_co_sub, 'Too late');
+      RAISE EXCEPTION 'FAIL T9f_rej_app';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
+    -- Reject from draft fails
+    v_t9_co_draft := public.create_change_order(v_t9_proj, 'CO-104', 'Draft for rej', 0, false);
+    BEGIN
+      PERFORM public.reject_change_order(v_t9_co_draft, 'From draft');
+      RAISE EXCEPTION 'FAIL T9f_rej_draft';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
+    -- 9g) record_actual_cost validations
+    PERFORM set_config('request.jwt.claim.sub', v_fin_id::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_fin_id, 'role', 'authenticated')::text, true);
+
+    -- Zero, negative, NaN, Infinity, > 2 decimals, overflow, NULL, NULL bools
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 0);
+      RAISE EXCEPTION 'FAIL T9g_zero';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, -50);
+      RAISE EXCEPTION 'FAIL T9g_neg';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 'NaN'::numeric);
+      RAISE EXCEPTION 'FAIL T9g_nan';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 'Infinity'::numeric);
+      RAISE EXCEPTION 'FAIL T9g_inf';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 100.123);
+      RAISE EXCEPTION 'FAIL T9g_decimals';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 1000000000000);
+      RAISE EXCEPTION 'FAIL T9g_overflow';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, NULL);
+      RAISE EXCEPTION 'FAIL T9g_null_amt';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category, 100, NULL, NULL, NULL, true);
+      RAISE EXCEPTION 'FAIL T9g_null_bool';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+
+    -- Future date
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v2, v_today + 1, 'material'::public.cost_category, 100);
+      RAISE EXCEPTION 'FAIL T9g_future';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+
+    -- Old BOQ version & wrong project BOQ item
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_v1, v_today, 'material'::public.cost_category, 100);
+      RAISE EXCEPTION 'FAIL T9g_old_boq';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.record_actual_cost(v_t9_proj, v_t9_boq_other, v_today, 'material'::public.cost_category, 100);
+      RAISE EXCEPTION 'FAIL T9g_other_boq';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+
+    -- Valid record with idempotency_key & reference_no
+    v_t9_ac1 := public.record_actual_cost(
+      v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category,
+      1250.50, 'Concrete delivery', '  INV-T9-001  ', true, true, v_t9_idem
+    );
+
+    -- Idempotent replay returns same id (even with reference_no present!)
+    v_t9_ac2 := public.record_actual_cost(
+      v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category,
+      1250.50, 'Concrete delivery', 'INV-T9-001', true, true, v_t9_idem
+    );
+    IF v_t9_ac1 <> v_t9_ac2 THEN
+      RAISE EXCEPTION 'FAIL T9g_idem_replay: expected %, got %', v_t9_ac1, v_t9_ac2;
+    END IF;
+
+    -- Idempotency conflict with different payload
+    BEGIN
+      PERFORM public.record_actual_cost(
+        v_t9_proj, v_t9_boq_v2, v_today, 'material'::public.cost_category,
+        999.00, 'Different amount', 'INV-T9-002', true, true, v_t9_idem
+      );
+      RAISE EXCEPTION 'FAIL T9g_idem_conflict';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+
+    -- Duplicate reference_no on different project returns generic error
+    BEGIN
+      PERFORM public.record_actual_cost(
+        v_t9_proj_other, v_t9_boq_other, v_today, 'material'::public.cost_category,
+        500.00, 'Other project', 'INV-T9-001', true, true, gen_random_uuid()
+      );
+      RAISE EXCEPTION 'FAIL T9g_dup_ref';
+    EXCEPTION WHEN unique_violation THEN
+      GET STACKED DIAGNOSTICS v_err_msg = MESSAGE_TEXT;
+      IF v_err_msg NOT LIKE 'DUPLICATE_REFERENCE_NO:%' THEN
+        RAISE EXCEPTION 'FAIL T9g_dup_ref_msg: unexpected error %', v_err_msg;
+      END IF;
+    END;
+
+    -- 9h) procurement CANNOT read actual_costs
+    PERFORM set_config('request.jwt.claim.sub', v_proc_id::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_proc_id, 'role', 'authenticated')::text, true);
+    SELECT COUNT(*) INTO v_count FROM public.actual_costs WHERE project_id = v_t9_proj;
+    IF v_count <> 0 THEN
+      RAISE EXCEPTION 'FAIL T9h_proc_read_ac: procurement read % actual_costs rows', v_count;
+    END IF;
+
+    -- 9i) Audit rows written for CO create, submit, reject & actual_costs record
+    PERFORM set_config('request.jwt.claim.sub', v_admin_id::text, true);
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin_id, 'role', 'authenticated')::text, true);
+    SELECT COUNT(*) INTO v_count FROM public.audit_logs
+    WHERE table_name = 'change_orders' AND record_id = v_t9_co_rej;
+    IF v_count < 2 THEN
+      RAISE EXCEPTION 'FAIL T9i_co_audit: expected >= 2 audit rows for rejected CO, got %', v_count;
+    END IF;
+    SELECT COUNT(*) INTO v_count FROM public.audit_logs
+    WHERE table_name = 'actual_costs' AND record_id = v_t9_ac1;
+    IF v_count <> 1 THEN
+      RAISE EXCEPTION 'FAIL T9i_ac_audit: expected 1 audit row for actual_cost, got %', v_count;
+    END IF;
+  END;
+
+  RESET ROLE;
+  RAISE NOTICE 'ALL G1 + G2 + G3 + G4 + 000005 TESTS PASSED!';
 END
 $$;
 
