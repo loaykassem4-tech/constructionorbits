@@ -13,6 +13,13 @@ const ibmPlexSansArabic = IBM_Plex_Sans_Arabic({
 export const metadata: Metadata = {
   title: `${COMPANY_BRAND.shortNameAr} | لوحة العمليات التنفيذية`,
   description: `${COMPANY_BRAND.nameAr} — ${COMPANY_BRAND.taglineAr}`,
+  icons: {
+    icon: [
+      { url: "/brand/favicon-coc.png", type: "image/png", sizes: "256x256" },
+    ],
+    shortcut: "/brand/favicon-coc.png",
+    apple: "/brand/favicon-coc.png",
+  },
 };
 
 export const viewport: Viewport = {

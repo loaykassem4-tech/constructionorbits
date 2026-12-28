@@ -64,6 +64,10 @@ export const PERMISSIONS = [
   "change_orders:approve",
   "actual_costs:write",
   "procurement:write",
+  "workforce:read",
+  "workforce:write",
+  "custodies:read",
+  "custodies:write",
   "daily_logs:read",
   "daily_logs:create_own",
   "daily_logs:submit_own",
@@ -88,6 +92,8 @@ export interface RoleMatrixRow {
   changeOrdersApprove: boolean;
   actualCostsWrite: boolean;
   procurementWrite: boolean;
+  workforce: "write" | "read" | "no";
+  custodies: "write" | "read" | "no";
   dailyLogs: "view_approve" | "read" | "create_submit_own";
   quotes: "full" | "read" | "no";
   assistant: boolean;
@@ -116,6 +122,8 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     changeOrdersApprove: true,
     actualCostsWrite: true,
     procurementWrite: true,
+    workforce: "write",
+    custodies: "write",
     dailyLogs: "view_approve",
     quotes: "full",
     assistant: true,
@@ -131,6 +139,8 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     changeOrdersApprove: true,
     actualCostsWrite: true,
     procurementWrite: true,
+    workforce: "write",
+    custodies: "write",
     dailyLogs: "view_approve",
     quotes: "full",
     assistant: true,
@@ -146,6 +156,8 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     changeOrdersApprove: false,
     actualCostsWrite: false,
     procurementWrite: true,
+    workforce: "no",
+    custodies: "no",
     dailyLogs: "view_approve",
     quotes: "full",
     assistant: true,
@@ -161,6 +173,8 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     changeOrdersApprove: false,
     actualCostsWrite: true,
     procurementWrite: false,
+    workforce: "write",
+    custodies: "write",
     dailyLogs: "read",
     quotes: "read",
     assistant: false,
@@ -176,6 +190,8 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     changeOrdersApprove: false,
     actualCostsWrite: false,
     procurementWrite: true,
+    workforce: "no",
+    custodies: "no",
     dailyLogs: "read",
     quotes: "read",
     assistant: false,
@@ -191,6 +207,8 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     changeOrdersApprove: false,
     actualCostsWrite: false,
     procurementWrite: false,
+    workforce: "no",
+    custodies: "no",
     dailyLogs: "create_submit_own",
     quotes: "no",
     assistant: false,
@@ -254,6 +272,22 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
   }
   if (row.procurementWrite) {
     granted.add("procurement:write");
+  }
+
+  // Workforce & Payroll (strictly admin, pm, finance)
+  if (row.workforce === "read" || row.workforce === "write") {
+    granted.add("workforce:read");
+  }
+  if (row.workforce === "write") {
+    granted.add("workforce:write");
+  }
+
+  // Custodies & Payment Source (strictly admin, pm, finance)
+  if (row.custodies === "read" || row.custodies === "write") {
+    granted.add("custodies:read");
+  }
+  if (row.custodies === "write") {
+    granted.add("custodies:write");
   }
 
   // Daily Logs
@@ -326,6 +360,10 @@ const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "projects:write",
   "boq:import",
   "financial:read",
+  "workforce:read",
+  "workforce:write",
+  "custodies:read",
+  "custodies:write",
   "quotes:read",
   "quotes:write",
   "assistant:use",
@@ -346,6 +384,8 @@ export interface NavItemDefinition {
   href:
     | "/"
     | "/projects"
+    | "/workforce"
+    | "/custodies"
     | "/materials"
     | "/quotes"
     | "/daily-logs"
@@ -365,6 +405,16 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     href: "/projects",
     label: "المشاريع والرقابة",
     requiredPermission: "projects:read",
+  },
+  {
+    href: "/workforce",
+    label: "العمالة والرواتب",
+    requiredPermission: "workforce:read",
+  },
+  {
+    href: "/custodies",
+    label: "العُهَد ومصدر الدفع",
+    requiredPermission: "custodies:read",
   },
   {
     href: "/materials",

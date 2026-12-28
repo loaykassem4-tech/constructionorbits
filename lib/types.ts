@@ -191,6 +191,7 @@ export interface ProjectSummaryBase {
   baseline_start_date: string | null;
   baseline_end_date: string | null;
   status: string | null;
+  parent_project_id: string | null;
 }
 
 export interface ProjectEvmMetrics {
@@ -211,6 +212,27 @@ export interface ProjectEvmSummaryRow extends ProjectEvmMetrics {
 }
 
 export interface ProjectEvmItem extends ProjectSummaryBase, ProjectEvmMetrics {}
+
+export interface ProjectEvmRollupItem extends ProjectEvmItem {
+  is_subproject: boolean;
+  subprojects_count: number;
+  own_contract_value: number | null;
+  own_budget_bac: number | null;
+  own_pv: number | null;
+  own_ev: number | null;
+  own_ac: number | null;
+  children_contract_value: number | null;
+  children_budget_bac: number | null;
+  children_pv: number | null;
+  children_ev: number | null;
+  children_ac: number | null;
+}
+
+export interface ParentProjectOption {
+  id: string;
+  project_code: string;
+  name: string;
+}
 
 export interface BoqItemControl {
   boq_item_id: string;
@@ -657,4 +679,106 @@ export interface RecordActualCostInput {
   p_is_accrued?: boolean;
   p_is_installed?: boolean;
   p_idempotency_key?: string | null;
+}
+
+// ============================================================================
+// Workforce & Loaded Payroll (Migration 000008)
+// ============================================================================
+
+export interface WorkerRow {
+  id: string;
+  worker_code: string;
+  full_name: string;
+  specialty: string;
+  phone: string | null;
+  worker_type: "temporary" | "permanent";
+  is_active: boolean;
+  default_daily_rate: number;
+  base_monthly_salary: number;
+  monthly_gov_fees: number;
+  monthly_other_allowances: number;
+  allowances_breakdown: Record<string, number | undefined>;
+  paid_months_per_year: number;
+  effective_work_months_per_year: number;
+  work_days_per_month: number;
+  loaded_monthly_cost: number;
+  loaded_daily_rate: number;
+  notes: string | null;
+}
+
+export interface PayrollSheetRow {
+  id: string;
+  sheet_number: string;
+  sheet_type: "temporary_weekly" | "permanent_allocation";
+  project_id: string | null;
+  period_start: string;
+  period_end: string;
+  status: "draft" | "approved" | "reversed";
+  notes: string | null;
+  total_gross_earned: number;
+  total_advances: number;
+  total_net_payable: number;
+  total_allocated_cost: number;
+  total_unallocated_cost: number;
+  total_paid_amount: number;
+  payment_status: "unpaid" | "partial" | "paid";
+  approved_at: string | null;
+  reversed_at: string | null;
+  reversal_reason: string | null;
+  created_at: string;
+}
+
+export interface UnallocatedPermanentCostRow {
+  sheet_id: string;
+  sheet_number: string;
+  period_start: string;
+  period_end: string;
+  worker_id: string;
+  worker_code: string;
+  full_name: string;
+  specialty: string;
+  unallocated_days: number;
+  daily_rate_snapshot: number;
+  unallocated_cost: number;
+}
+
+// ============================================================================
+// Custodies & Payment Source (Migration 000009)
+// ============================================================================
+
+export interface CustodyHolderBalanceRow {
+  custody_holder_id: string;
+  holder_code: string;
+  full_name: string;
+  role_title: string | null;
+  phone: string | null;
+  is_active: boolean;
+  total_issued: number;
+  total_spent_and_settled: number;
+  total_returned: number;
+  total_reimbursed: number;
+  current_balance: number;
+  is_negative_balance: boolean;
+}
+
+export interface CustodyLedgerRow {
+  id: string;
+  custody_holder_id: string;
+  tx_date: string;
+  tx_type:
+    | "advance_issued"
+    | "field_expense"
+    | "payroll_settlement"
+    | "worker_advance"
+    | "return_to_company"
+    | "reimbursement"
+    | "reversal";
+  direction: "in" | "out";
+  amount: number;
+  project_id: string | null;
+  actual_cost_id: string | null;
+  payroll_sheet_id: string | null;
+  reference_no: string | null;
+  notes: string | null;
+  created_at: string;
 }

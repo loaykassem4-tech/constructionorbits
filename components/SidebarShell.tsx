@@ -10,12 +10,14 @@ import {
   Clock,
   FileSpreadsheet,
   FolderKanban,
+  HardHat,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageCircle,
   Package,
   Users,
+  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -34,6 +36,8 @@ import { WHATSAPP_URL } from "@/lib/whatsapp";
 const NAV_ICONS: Record<NavItemDefinition["href"], LucideIcon> = {
   "/": LayoutDashboard,
   "/projects": FolderKanban,
+  "/workforce": HardHat,
+  "/custodies": Wallet,
   "/materials": Package,
   "/quotes": FileSpreadsheet,
   "/daily-logs": ClipboardList,

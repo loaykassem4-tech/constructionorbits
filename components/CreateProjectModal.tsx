@@ -20,7 +20,7 @@ import {
 } from "@/app/(dashboard)/projects/actions";
 import { formatSAR } from "@/lib/format";
 import { parseNonNegativeNumber } from "@/lib/number-input";
-import type { ClientOption } from "@/lib/types";
+import type { ClientOption, ParentProjectOption } from "@/lib/types";
 
 interface CreatedNotice {
   message: string;
@@ -29,8 +29,14 @@ interface CreatedNotice {
 
 export function CreateProjectModal({
   clients,
+  parentProjects = [],
+  defaultParentProjectId = null,
+  triggerLabel = "مشروع جديد",
 }: {
   clients: ClientOption[];
+  parentProjects?: ParentProjectOption[];
+  defaultParentProjectId?: string | null;
+  triggerLabel?: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -49,6 +55,9 @@ export function CreateProjectModal({
   const [baselineStartDate, setBaselineStartDate] = useState("");
   const [baselineEndDate, setBaselineEndDate] = useState("");
   const [advancePayment, setAdvancePayment] = useState("0");
+  const [parentProjectId, setParentProjectId] = useState(
+    defaultParentProjectId ?? ""
+  );
 
   // Client fields (XOR)
   const defaultMode: CreateProjectClientMode =
@@ -71,6 +80,7 @@ export function CreateProjectModal({
     setBaselineStartDate("");
     setBaselineEndDate("");
     setAdvancePayment("0");
+    setParentProjectId(defaultParentProjectId ?? "");
     setClientMode(clients.length > 0 ? "existing" : "new");
     setClientId(clients[0]?.id ?? "");
     setClientName("");
@@ -181,6 +191,7 @@ export function CreateProjectModal({
             clientMode === "new" ? clientEmail.trim() || null : null,
           client_address:
             clientMode === "new" ? clientAddress.trim() || null : null,
+          parent_project_id: parentProjectId.trim() || null,
         });
 
         if (!res.ok) {
@@ -209,7 +220,7 @@ export function CreateProjectModal({
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-sky-800"
         >
           <Plus className="h-4 w-4" />
-          <span>مشروع جديد</span>
+          <span>{triggerLabel}</span>
         </button>
 
         {createdNotice ? (
@@ -299,6 +310,37 @@ export function CreateProjectModal({
                 <h3 className="text-xs font-bold tracking-wide text-slate-700">
                   بيانات المشروع
                 </h3>
+
+                {parentProjects.length > 0 ? (
+                  <div>
+                    <label
+                      htmlFor="create-project-parent"
+                      className="mb-1.5 block text-xs font-semibold text-slate-700"
+                    >
+                      المشروع الرئيسي (اختياري — لإنشاء مشروع فرعي)
+                    </label>
+                    <select
+                      id="create-project-parent"
+                      disabled={isPending}
+                      value={parentProjectId}
+                      onChange={(e) => setParentProjectId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/15 disabled:bg-slate-50"
+                    >
+                      <option value="">
+                        — مشروع رئيسي مستقل (بدون أب) —
+                      </option>
+                      {parentProjects.map((parent) => (
+                        <option key={parent.id} value={parent.id}>
+                          {parent.name} ({parent.project_code})
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      مسموح بمستوى فرعي واحد فقط؛ المشاريع الفرعية لا تظهر ضمن
+                      قائمة المشاريع الرئيسية.
+                    </p>
+                  </div>
+                ) : null}
 
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>

@@ -22,6 +22,7 @@ export const COMPANY_BRAND = {
 export const BRAND_ASSETS = {
   logoWhite: "/brand/logo-white.jpeg",
   logoBlue: "/brand/logo-blue.jpeg",
+  favicon: "/brand/favicon-coc.png",
   letterheadHeader: "/brand/letterhead-header.jpeg",
   letterheadFooter: "/brand/letterhead-footer.jpeg",
   stamp: "/brand/stamp.jpeg",

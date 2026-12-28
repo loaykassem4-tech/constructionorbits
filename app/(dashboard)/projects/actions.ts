@@ -29,6 +29,7 @@ export interface CreateProjectActionInput {
   client_phone?: string | null;
   client_email?: string | null;
   client_address?: string | null;
+  parent_project_id?: string | null;
 }
 
 export interface CreateProjectActionResult {
@@ -137,10 +138,22 @@ export async function createProjectWithClientAction(
     clientAddress = cleanOptionalText(input.client_address, 300);
   }
 
+  // 4.5) Optional parent_project_id (single-level sub-project)
+  let parentProjectId: string | null = null;
+  if (
+    typeof input.parent_project_id === "string" &&
+    input.parent_project_id.trim().length > 0
+  ) {
+    if (!isValidUuid(input.parent_project_id)) {
+      return { ok: false, message: "معرف المشروع الرئيسي غير صالح." };
+    }
+    parentProjectId = input.parent_project_id.trim();
+  }
+
   // 5) Execute atomic DB RPC under authenticated user session
   try {
     const supabase = await createSupabaseServerClient();
-    const { data, error } = await supabase.rpc("create_project_with_client", {
+    const rpcPayload: Record<string, unknown> = {
       p_project_code: projectCode,
       p_project_name: projectName,
       p_location: location,
@@ -155,7 +168,15 @@ export async function createProjectWithClientAction(
       p_client_phone: clientPhone,
       p_client_email: clientEmail,
       p_client_address: clientAddress,
-    });
+    };
+    if (parentProjectId !== null) {
+      rpcPayload.p_parent_project_id = parentProjectId;
+    }
+
+    const { data, error } = await supabase.rpc(
+      "create_project_with_client",
+      rpcPayload
+    );
 
     if (error) {
       return {
@@ -170,11 +191,16 @@ export async function createProjectWithClientAction(
     const projectId = typeof data === "string" ? data : undefined;
 
     revalidatePath("/projects");
+    if (parentProjectId) {
+      revalidatePath(`/projects/${parentProjectId}`);
+    }
     revalidatePath("/daily-logs");
 
     return {
       ok: true,
-      message: `تم إنشاء المشروع "${projectName}" بنجاح.`,
+      message: parentProjectId
+        ? `تم إنشاء المشروع الفرعي "${projectName}" بنجاح.`
+        : `تم إنشاء المشروع "${projectName}" بنجاح.`,
       projectId,
     };
   } catch {

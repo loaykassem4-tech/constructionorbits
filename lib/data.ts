@@ -5,6 +5,7 @@ import { getRiyadhLast7DaysRange, isValidUuid } from "./format";
 import { hasPermission } from "./permissions";
 import { SupabaseConfigError } from "./supabase/errors";
 import { createSupabaseServerClient } from "./supabase/server";
+import { computeProjectRollup } from "./subprojects";
 import type {
   ActualCostRow,
   BoqCostBreakdownWithMaterials,
@@ -24,6 +25,7 @@ import type {
   IpcCertificateWithLines,
   IpcLineItem,
   MaterialPriceCatalogItem,
+  ParentProjectOption,
   ProcurementItem,
   ProcurementRiskAlert,
   ProcurementRiskStatus,
@@ -31,6 +33,7 @@ import type {
   ProjectActivity,
   ProjectEvmItem,
   ProjectEvmMetrics,
+  ProjectEvmRollupItem,
   ProjectEvmSummaryRow,
   ProjectFinancials,
   ProjectOption,
@@ -40,6 +43,11 @@ import type {
   SiteDailyLogStatus,
   SiteDailyLogWithProject,
   SiteOverviewMetrics,
+  UnallocatedPermanentCostRow,
+  PayrollSheetRow,
+  WorkerRow,
+  CustodyHolderBalanceRow,
+  CustodyLedgerRow,
 } from "./types";
 
 const SITE_DAILY_LOG_BASE_COLUMNS =
@@ -53,8 +61,13 @@ const QUOTE_AUDIT_COLUMNS =
 const PROJECT_SUMMARY_COLUMNS =
   "id, project_code, name, location, baseline_start_date, baseline_end_date, status";
 
+const PROJECT_SUMMARY_WITH_PARENT_COLUMNS = `${PROJECT_SUMMARY_COLUMNS}, parent_project_id`;
+
 const PROJECT_EVM_SUMMARY_COLUMNS =
   "project_id, total_contract_value, total_budget_bac, total_pv, total_ev, total_ac, cost_variance_cv, schedule_variance_sv, cpi, spi, eac";
+
+const PROJECT_EVM_ROLLUP_COLUMNS =
+  "project_id, parent_project_id, is_subproject, subprojects_count, own_contract_value, own_budget_bac, own_pv, own_ev, own_ac, children_contract_value, children_budget_bac, children_pv, children_ev, children_ac, total_contract_value, total_budget_bac, total_pv, total_ev, total_ac, cost_variance_cv, schedule_variance_sv, cpi, spi, eac";
 
 const BOQ_ITEM_CONTROL_COLUMNS =
   "boq_item_id, item_code, specialty, title, unit, contract_qty, contract_total, bac, planned_value_pv, total_executed_qty, total_consultant_approved_qty, total_billed_qty, progress_pct, earned_value_ev, actual_cost_ac";
@@ -782,10 +795,63 @@ export async function getBoqItemsForDailyLogs(
   }
 }
 
+function normalizeProjectSummaryBase(
+  raw: Record<string, unknown>
+): ProjectSummaryBase {
+  return {
+    id: String(raw.id ?? ""),
+    project_code: String(raw.project_code ?? ""),
+    name: String(raw.name ?? ""),
+    location: typeof raw.location === "string" ? raw.location : null,
+    baseline_start_date:
+      typeof raw.baseline_start_date === "string"
+        ? raw.baseline_start_date
+        : null,
+    baseline_end_date:
+      typeof raw.baseline_end_date === "string" ? raw.baseline_end_date : null,
+    status: typeof raw.status === "string" ? raw.status : null,
+    parent_project_id:
+      typeof raw.parent_project_id === "string" ? raw.parent_project_id : null,
+  };
+}
+
+function mergeProjectWithRollup(
+  project: ProjectSummaryBase,
+  rollupRaw: Record<string, unknown>
+): ProjectEvmRollupItem {
+  return {
+    ...project,
+    is_subproject: Boolean(rollupRaw.is_subproject),
+    subprojects_count: toNullableNumber(rollupRaw.subprojects_count) ?? 0,
+    own_contract_value: toNullableNumber(rollupRaw.own_contract_value),
+    own_budget_bac: toNullableNumber(rollupRaw.own_budget_bac),
+    own_pv: toNullableNumber(rollupRaw.own_pv),
+    own_ev: toNullableNumber(rollupRaw.own_ev),
+    own_ac: toNullableNumber(rollupRaw.own_ac),
+    children_contract_value: toNullableNumber(
+      rollupRaw.children_contract_value
+    ),
+    children_budget_bac: toNullableNumber(rollupRaw.children_budget_bac),
+    children_pv: toNullableNumber(rollupRaw.children_pv),
+    children_ev: toNullableNumber(rollupRaw.children_ev),
+    children_ac: toNullableNumber(rollupRaw.children_ac),
+    total_contract_value: toNullableNumber(rollupRaw.total_contract_value),
+    total_budget_bac: toNullableNumber(rollupRaw.total_budget_bac),
+    total_pv: toNullableNumber(rollupRaw.total_pv),
+    total_ev: toNullableNumber(rollupRaw.total_ev),
+    total_ac: toNullableNumber(rollupRaw.total_ac),
+    cost_variance_cv: toNullableNumber(rollupRaw.cost_variance_cv),
+    schedule_variance_sv: toNullableNumber(rollupRaw.schedule_variance_sv),
+    cpi: toNullableNumber(rollupRaw.cpi),
+    spi: toNullableNumber(rollupRaw.spi),
+    eac: toNullableNumber(rollupRaw.eac),
+  };
+}
+
 export async function getProjectsEvmList(
   caller: AuthenticatedUserProfile
 ): Promise<{
-  projects: ProjectEvmItem[];
+  projects: ProjectEvmRollupItem[];
   error?: string;
 }> {
   if (
@@ -798,6 +864,42 @@ export async function getProjectsEvmList(
   try {
     const supabase = await createSupabaseServerClient();
 
+    // Try migration 000007 schema first (parent_project_id + v_project_evm_rollup)
+    const [projectsWithParentRes, rollupRes] = await Promise.all([
+      supabase
+        .from("projects")
+        .select(PROJECT_SUMMARY_WITH_PARENT_COLUMNS)
+        .order("project_code", { ascending: true }),
+      supabase
+        .from("v_project_evm_rollup")
+        .select(PROJECT_EVM_ROLLUP_COLUMNS),
+    ]);
+
+    if (!projectsWithParentRes.error && !rollupRes.error) {
+      const rollupMap = new Map<string, Record<string, unknown>>();
+      for (const raw of (rollupRes.data ?? []) as Array<
+        Record<string, unknown>
+      >) {
+        const pid = String(raw.project_id ?? "");
+        if (pid) rollupMap.set(pid, raw);
+      }
+
+      const baseProjects = (
+        (projectsWithParentRes.data ?? []) as Array<Record<string, unknown>>
+      ).map(normalizeProjectSummaryBase);
+
+      const projects: ProjectEvmRollupItem[] = baseProjects.map((proj) => {
+        const r = rollupMap.get(proj.id);
+        if (r) {
+          return mergeProjectWithRollup(proj, r);
+        }
+        return computeProjectRollup(mergeProjectWithEvm(proj), []);
+      });
+
+      return { projects };
+    }
+
+    // Graceful fallback if migration 000007 has not been applied yet
     const [projectsRes, evmRes] = await Promise.all([
       supabase
         .from("projects")
@@ -820,8 +922,18 @@ export async function getProjectsEvmList(
       }
     }
 
-    const projects = ((projectsRes.data ?? []) as ProjectSummaryBase[]).map(
-      (project) => mergeProjectWithEvm(project, summaryMap.get(project.id))
+    const flatItems: ProjectEvmItem[] = (
+      (projectsRes.data ?? []) as Array<Record<string, unknown>>
+    ).map((raw) => {
+      const base = normalizeProjectSummaryBase(raw);
+      return mergeProjectWithEvm(base, summaryMap.get(base.id));
+    });
+
+    const projects: ProjectEvmRollupItem[] = flatItems.map((item) =>
+      computeProjectRollup(
+        item,
+        flatItems.filter((c) => c.parent_project_id === item.id)
+      )
     );
 
     return { projects };
@@ -837,7 +949,9 @@ export async function getProjectControlDetail(
   caller: AuthenticatedUserProfile,
   projectId: string
 ): Promise<{
-  project: ProjectEvmItem | null;
+  project: ProjectEvmRollupItem | null;
+  parentProject: ParentProjectOption | null;
+  subprojects: ProjectEvmRollupItem[];
   boqItems: BoqItemControl[];
   notFound: boolean;
   error?: string;
@@ -850,31 +964,140 @@ export async function getProjectControlDetail(
   }
 
   if (!isValidUuid(projectId)) {
-    return { project: null, boqItems: [], notFound: true };
+    return {
+      project: null,
+      parentProject: null,
+      subprojects: [],
+      boqItems: [],
+      notFound: true,
+    };
   }
 
   try {
     const supabase = await createSupabaseServerClient();
 
-    const [projectRes, summaryRes] = await Promise.all([
-      supabase
+    // Try migration 000007 schema first; fall back seamlessly if not yet applied
+    let projectBase: ProjectSummaryBase | null = null;
+    let hasHierarchyColumn = true;
+
+    const projectWithParentRes = await supabase
+      .from("projects")
+      .select(PROJECT_SUMMARY_WITH_PARENT_COLUMNS)
+      .eq("id", projectId)
+      .maybeSingle();
+
+    if (!projectWithParentRes.error) {
+      if (!projectWithParentRes.data) {
+        return {
+          project: null,
+          parentProject: null,
+          subprojects: [],
+          boqItems: [],
+          notFound: true,
+        };
+      }
+      projectBase = normalizeProjectSummaryBase(
+        projectWithParentRes.data as Record<string, unknown>
+      );
+    } else {
+      hasHierarchyColumn = false;
+      const fallbackProjectRes = await supabase
         .from("projects")
         .select(PROJECT_SUMMARY_COLUMNS)
         .eq("id", projectId)
-        .maybeSingle(),
+        .maybeSingle();
+
+      if (fallbackProjectRes.error) {
+        throw new Error("Database query failed");
+      }
+      if (!fallbackProjectRes.data) {
+        return {
+          project: null,
+          parentProject: null,
+          subprojects: [],
+          boqItems: [],
+          notFound: true,
+        };
+      }
+      projectBase = normalizeProjectSummaryBase(
+        fallbackProjectRes.data as Record<string, unknown>
+      );
+    }
+
+    const [rollupRes, summaryRes, parentRes, childrenRes] = await Promise.all([
+      hasHierarchyColumn
+        ? supabase
+            .from("v_project_evm_rollup")
+            .select(PROJECT_EVM_ROLLUP_COLUMNS)
+            .eq("project_id", projectId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: { message: "skipped" } }),
       supabase
         .from("v_project_evm_summary")
         .select(PROJECT_EVM_SUMMARY_COLUMNS)
         .eq("project_id", projectId)
         .maybeSingle(),
+      hasHierarchyColumn && projectBase.parent_project_id
+        ? supabase
+            .from("projects")
+            .select("id, project_code, name")
+            .eq("id", projectBase.parent_project_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      hasHierarchyColumn && !projectBase.parent_project_id
+        ? supabase
+            .from("projects")
+            .select(PROJECT_SUMMARY_WITH_PARENT_COLUMNS)
+            .eq("parent_project_id", projectId)
+            .order("project_code", { ascending: true })
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
-    if (projectRes.error || summaryRes.error) {
+    if (summaryRes.error) {
       throw new Error("Database query failed");
     }
 
-    if (!projectRes.data) {
-      return { project: null, boqItems: [], notFound: true };
+    const parentProject: ParentProjectOption | null =
+      !parentRes.error && parentRes.data
+        ? {
+            id: String((parentRes.data as Record<string, unknown>).id ?? ""),
+            project_code: String(
+              (parentRes.data as Record<string, unknown>).project_code ?? ""
+            ),
+            name: String(
+              (parentRes.data as Record<string, unknown>).name ?? ""
+            ),
+          }
+        : null;
+
+    let subprojects: ProjectEvmRollupItem[] = [];
+    const childBases = (
+      !childrenRes.error && Array.isArray(childrenRes.data)
+        ? (childrenRes.data as Array<Record<string, unknown>>)
+        : []
+    ).map(normalizeProjectSummaryBase);
+
+    if (childBases.length > 0) {
+      const childIds = childBases.map((c) => c.id);
+      const childEvmRes = await supabase
+        .from("v_project_evm_summary")
+        .select(PROJECT_EVM_SUMMARY_COLUMNS)
+        .in("project_id", childIds);
+
+      const childSummaryMap = new Map<string, ProjectEvmSummaryRow>();
+      if (!childEvmRes.error && childEvmRes.data) {
+        for (const raw of childEvmRes.data as Array<Record<string, unknown>>) {
+          const norm = normalizeEvmSummaryRow(raw);
+          if (norm.project_id) childSummaryMap.set(norm.project_id, norm);
+        }
+      }
+
+      subprojects = childBases.map((cb) =>
+        computeProjectRollup(
+          mergeProjectWithEvm(cb, childSummaryMap.get(cb.id)),
+          []
+        )
+      );
     }
 
     const boqItems: BoqItemControl[] = [];
@@ -904,23 +1127,33 @@ export async function getProjectControlDetail(
       from += BOQ_FETCH_CHUNK_SIZE;
     }
 
-    const summary = summaryRes.data
+    const ownSummary = summaryRes.data
       ? normalizeEvmSummaryRow(summaryRes.data as Record<string, unknown>)
       : undefined;
 
-    const project = mergeProjectWithEvm(
-      projectRes.data as ProjectSummaryBase,
-      summary
-    );
+    const project: ProjectEvmRollupItem =
+      !rollupRes.error && rollupRes.data
+        ? mergeProjectWithRollup(
+            projectBase,
+            rollupRes.data as Record<string, unknown>
+          )
+        : computeProjectRollup(
+            mergeProjectWithEvm(projectBase, ownSummary),
+            subprojects
+          );
 
     return {
       project,
+      parentProject,
+      subprojects,
       boqItems,
       notFound: false,
     };
   } catch (error) {
     return {
       project: null,
+      parentProject: null,
+      subprojects: [],
       boqItems: [],
       notFound: false,
       error: getSafeArabicErrorMessage(error),
@@ -2249,6 +2482,343 @@ export async function getAlertRadarData(
       sources: [],
       items: [],
       failedSources: ["رادار التنبيهات"],
+    };
+  }
+}
+
+// ============================================================================
+// Workforce & Loaded Payroll (Migration 000008 — admin, pm, finance ONLY)
+// ============================================================================
+
+export async function getWorkforceDashboardData(
+  caller: AuthenticatedUserProfile
+): Promise<{
+  workers: WorkerRow[];
+  sheets: PayrollSheetRow[];
+  unallocatedCosts: UnallocatedPermanentCostRow[];
+  projects: ProjectOption[];
+  migrationPending: boolean;
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "workforce:read")) {
+    throw new Error("Forbidden: caller lacks workforce:read permission");
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const [workersRes, sheetsRes, unallocRes, projectsRes] = await Promise.all([
+      supabase
+        .from("workers")
+        .select(
+          "id, worker_code, full_name, specialty, phone, worker_type, is_active, default_daily_rate, base_monthly_salary, monthly_gov_fees, monthly_other_allowances, allowances_breakdown, paid_months_per_year, effective_work_months_per_year, work_days_per_month, loaded_monthly_cost, loaded_daily_rate, notes"
+        )
+        .order("worker_type", { ascending: true })
+        .order("worker_code", { ascending: true }),
+      supabase
+        .from("payroll_sheets")
+        .select(
+          "id, sheet_number, sheet_type, project_id, period_start, period_end, status, notes, total_gross_earned, total_advances, total_net_payable, total_allocated_cost, total_unallocated_cost, total_paid_amount, payment_status, approved_at, reversed_at, reversal_reason, created_at"
+        )
+        .order("period_start", { ascending: false })
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("v_permanent_unallocated_costs")
+        .select(
+          "sheet_id, sheet_number, period_start, period_end, worker_id, worker_code, full_name, specialty, unallocated_days, daily_rate_snapshot, unallocated_cost"
+        )
+        .order("period_start", { ascending: false }),
+      supabase
+        .from("projects")
+        .select("id, project_code, name")
+        .order("project_code", { ascending: true }),
+    ]);
+
+    if (workersRes.error || sheetsRes.error || unallocRes.error) {
+      const code =
+        workersRes.error?.code ??
+        sheetsRes.error?.code ??
+        unallocRes.error?.code;
+      const msg =
+        workersRes.error?.message ??
+        sheetsRes.error?.message ??
+        unallocRes.error?.message ??
+        "";
+      if (
+        code === "42P01" ||
+        code === "PGRST205" ||
+        msg.toLowerCase().includes("does not exist") ||
+        msg.toLowerCase().includes("schema cache")
+      ) {
+        return {
+          workers: [],
+          sheets: [],
+          unallocatedCosts: [],
+          projects: (projectsRes.data ?? []) as ProjectOption[],
+          migrationPending: true,
+        };
+      }
+      throw new Error("Database query failed");
+    }
+
+    const workers: WorkerRow[] = (
+      (workersRes.data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      id: String(row.id ?? ""),
+      worker_code: String(row.worker_code ?? ""),
+      full_name: String(row.full_name ?? ""),
+      specialty: String(row.specialty ?? ""),
+      phone: typeof row.phone === "string" ? row.phone : null,
+      worker_type:
+        row.worker_type === "permanent" ? "permanent" : "temporary",
+      is_active: Boolean(row.is_active),
+      default_daily_rate: toNullableNumber(row.default_daily_rate) ?? 0,
+      base_monthly_salary: toNullableNumber(row.base_monthly_salary) ?? 0,
+      monthly_gov_fees: toNullableNumber(row.monthly_gov_fees) ?? 0,
+      monthly_other_allowances:
+        toNullableNumber(row.monthly_other_allowances) ?? 0,
+      allowances_breakdown:
+        row.allowances_breakdown &&
+        typeof row.allowances_breakdown === "object"
+          ? (row.allowances_breakdown as Record<string, number | undefined>)
+          : {},
+      paid_months_per_year: toNullableNumber(row.paid_months_per_year) ?? 12,
+      effective_work_months_per_year:
+        toNullableNumber(row.effective_work_months_per_year) ?? 11,
+      work_days_per_month: toNullableNumber(row.work_days_per_month) ?? 26,
+      loaded_monthly_cost: toNullableNumber(row.loaded_monthly_cost) ?? 0,
+      loaded_daily_rate: toNullableNumber(row.loaded_daily_rate) ?? 0,
+      notes: typeof row.notes === "string" ? row.notes : null,
+    }));
+
+    const sheets: PayrollSheetRow[] = (
+      (sheetsRes.data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      id: String(row.id ?? ""),
+      sheet_number: String(row.sheet_number ?? ""),
+      sheet_type:
+        row.sheet_type === "permanent_allocation"
+          ? "permanent_allocation"
+          : "temporary_weekly",
+      project_id: typeof row.project_id === "string" ? row.project_id : null,
+      period_start: String(row.period_start ?? ""),
+      period_end: String(row.period_end ?? ""),
+      status:
+        row.status === "approved" || row.status === "reversed"
+          ? row.status
+          : "draft",
+      notes: typeof row.notes === "string" ? row.notes : null,
+      total_gross_earned: toNullableNumber(row.total_gross_earned) ?? 0,
+      total_advances: toNullableNumber(row.total_advances) ?? 0,
+      total_net_payable: toNullableNumber(row.total_net_payable) ?? 0,
+      total_allocated_cost: toNullableNumber(row.total_allocated_cost) ?? 0,
+      total_unallocated_cost:
+        toNullableNumber(row.total_unallocated_cost) ?? 0,
+      total_paid_amount: toNullableNumber(row.total_paid_amount) ?? 0,
+      payment_status:
+        row.payment_status === "paid" || row.payment_status === "partial"
+          ? row.payment_status
+          : "unpaid",
+      approved_at:
+        typeof row.approved_at === "string" ? row.approved_at : null,
+      reversed_at:
+        typeof row.reversed_at === "string" ? row.reversed_at : null,
+      reversal_reason:
+        typeof row.reversal_reason === "string" ? row.reversal_reason : null,
+      created_at: String(row.created_at ?? ""),
+    }));
+
+    const unallocatedCosts: UnallocatedPermanentCostRow[] = (
+      (unallocRes.data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      sheet_id: String(row.sheet_id ?? ""),
+      sheet_number: String(row.sheet_number ?? ""),
+      period_start: String(row.period_start ?? ""),
+      period_end: String(row.period_end ?? ""),
+      worker_id: String(row.worker_id ?? ""),
+      worker_code: String(row.worker_code ?? ""),
+      full_name: String(row.full_name ?? ""),
+      specialty: String(row.specialty ?? ""),
+      unallocated_days: toNullableNumber(row.unallocated_days) ?? 0,
+      daily_rate_snapshot: toNullableNumber(row.daily_rate_snapshot) ?? 0,
+      unallocated_cost: toNullableNumber(row.unallocated_cost) ?? 0,
+    }));
+
+    return {
+      workers,
+      sheets,
+      unallocatedCosts,
+      projects: (projectsRes.data ?? []) as ProjectOption[],
+      migrationPending: false,
+    };
+  } catch (error) {
+    return {
+      workers: [],
+      sheets: [],
+      unallocatedCosts: [],
+      projects: [],
+      migrationPending: false,
+      error: getSafeArabicErrorMessage(error),
+    };
+  }
+}
+
+// ============================================================================
+// Custodies & Payment Source (Migration 000009 — admin, pm, finance ONLY)
+// ============================================================================
+
+export async function getCustodiesDashboardData(
+  caller: AuthenticatedUserProfile
+): Promise<{
+  holders: CustodyHolderBalanceRow[];
+  ledger: CustodyLedgerRow[];
+  approvedSheets: PayrollSheetRow[];
+  projects: ProjectOption[];
+  migrationPending: boolean;
+  error?: string;
+}> {
+  if (!hasPermission(caller.role, "custodies:read")) {
+    throw new Error("Forbidden: caller lacks custodies:read permission");
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const [holdersRes, ledgerRes, sheetsRes, projectsRes] = await Promise.all([
+      supabase
+        .from("v_custody_holder_balances")
+        .select(
+          "custody_holder_id, holder_code, full_name, role_title, phone, is_active, total_issued, total_spent_and_settled, total_returned, total_reimbursed, current_balance, is_negative_balance"
+        )
+        .order("holder_code", { ascending: true }),
+      supabase
+        .from("custody_ledger")
+        .select(
+          "id, custody_holder_id, tx_date, tx_type, direction, amount, project_id, actual_cost_id, payroll_sheet_id, reference_no, notes, created_at"
+        )
+        .order("tx_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabase
+        .from("payroll_sheets")
+        .select(
+          "id, sheet_number, sheet_type, project_id, period_start, period_end, status, notes, total_gross_earned, total_advances, total_net_payable, total_allocated_cost, total_unallocated_cost, total_paid_amount, payment_status, approved_at, reversed_at, reversal_reason, created_at"
+        )
+        .eq("status", "approved")
+        .order("period_start", { ascending: false }),
+      supabase
+        .from("projects")
+        .select("id, project_code, name")
+        .order("project_code", { ascending: true }),
+    ]);
+
+    if (holdersRes.error || ledgerRes.error) {
+      const code = holdersRes.error?.code ?? ledgerRes.error?.code;
+      const msg = holdersRes.error?.message ?? ledgerRes.error?.message ?? "";
+      if (
+        code === "42P01" ||
+        code === "PGRST205" ||
+        msg.toLowerCase().includes("does not exist") ||
+        msg.toLowerCase().includes("schema cache")
+      ) {
+        return {
+          holders: [],
+          ledger: [],
+          approvedSheets: [],
+          projects: (projectsRes.data ?? []) as ProjectOption[],
+          migrationPending: true,
+        };
+      }
+      throw new Error("Database query failed");
+    }
+
+    const holders: CustodyHolderBalanceRow[] = (
+      (holdersRes.data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      custody_holder_id: String(row.custody_holder_id ?? ""),
+      holder_code: String(row.holder_code ?? ""),
+      full_name: String(row.full_name ?? ""),
+      role_title: typeof row.role_title === "string" ? row.role_title : null,
+      phone: typeof row.phone === "string" ? row.phone : null,
+      is_active: Boolean(row.is_active),
+      total_issued: toNullableNumber(row.total_issued) ?? 0,
+      total_spent_and_settled:
+        toNullableNumber(row.total_spent_and_settled) ?? 0,
+      total_returned: toNullableNumber(row.total_returned) ?? 0,
+      total_reimbursed: toNullableNumber(row.total_reimbursed) ?? 0,
+      current_balance: toNullableNumber(row.current_balance) ?? 0,
+      is_negative_balance: Boolean(row.is_negative_balance),
+    }));
+
+    const ledger: CustodyLedgerRow[] = (
+      (ledgerRes.data ?? []) as Array<Record<string, unknown>>
+    ).map((row) => ({
+      id: String(row.id ?? ""),
+      custody_holder_id: String(row.custody_holder_id ?? ""),
+      tx_date: String(row.tx_date ?? ""),
+      tx_type: String(row.tx_type ?? "field_expense") as CustodyLedgerRow["tx_type"],
+      direction: row.direction === "in" ? "in" : "out",
+      amount: toNullableNumber(row.amount) ?? 0,
+      project_id: typeof row.project_id === "string" ? row.project_id : null,
+      actual_cost_id:
+        typeof row.actual_cost_id === "string" ? row.actual_cost_id : null,
+      payroll_sheet_id:
+        typeof row.payroll_sheet_id === "string" ? row.payroll_sheet_id : null,
+      reference_no:
+        typeof row.reference_no === "string" ? row.reference_no : null,
+      notes: typeof row.notes === "string" ? row.notes : null,
+      created_at: String(row.created_at ?? ""),
+    }));
+
+    const approvedSheets: PayrollSheetRow[] = !sheetsRes.error
+      ? ((sheetsRes.data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+          id: String(row.id ?? ""),
+          sheet_number: String(row.sheet_number ?? ""),
+          sheet_type:
+            row.sheet_type === "permanent_allocation"
+              ? "permanent_allocation"
+              : "temporary_weekly",
+          project_id: typeof row.project_id === "string" ? row.project_id : null,
+          period_start: String(row.period_start ?? ""),
+          period_end: String(row.period_end ?? ""),
+          status: "approved",
+          notes: typeof row.notes === "string" ? row.notes : null,
+          total_gross_earned: toNullableNumber(row.total_gross_earned) ?? 0,
+          total_advances: toNullableNumber(row.total_advances) ?? 0,
+          total_net_payable: toNullableNumber(row.total_net_payable) ?? 0,
+          total_allocated_cost: toNullableNumber(row.total_allocated_cost) ?? 0,
+          total_unallocated_cost:
+            toNullableNumber(row.total_unallocated_cost) ?? 0,
+          total_paid_amount: toNullableNumber(row.total_paid_amount) ?? 0,
+          payment_status:
+            row.payment_status === "paid" || row.payment_status === "partial"
+              ? row.payment_status
+              : "unpaid",
+          approved_at:
+            typeof row.approved_at === "string" ? row.approved_at : null,
+          reversed_at:
+            typeof row.reversed_at === "string" ? row.reversed_at : null,
+          reversal_reason:
+            typeof row.reversal_reason === "string"
+              ? row.reversal_reason
+              : null,
+          created_at: String(row.created_at ?? ""),
+        }))
+      : [];
+
+    return {
+      holders,
+      ledger,
+      approvedSheets,
+      projects: (projectsRes.data ?? []) as ProjectOption[],
+      migrationPending: false,
+    };
+  } catch (error) {
+    return {
+      holders: [],
+      ledger: [],
+      approvedSheets: [],
+      projects: [],
+      migrationPending: false,
+      error: getSafeArabicErrorMessage(error),
     };
   }
 }

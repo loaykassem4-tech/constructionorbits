@@ -1,13 +1,29 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Banknote, Calendar, CalendarClock, FileDiff, FileSpreadsheet, Layers, MapPin, Package, ReceiptText, Wallet } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Banknote,
+  Calendar,
+  CalendarClock,
+  FileDiff,
+  FileSpreadsheet,
+  FolderTree,
+  Layers,
+  MapPin,
+  Package,
+  ReceiptText,
+  Wallet,
+} from "lucide-react";
 import { BoqMarginRiskAlertsPanel } from "@/components/BoqMarginRiskAlertsPanel";
+import { CreateProjectModal } from "@/components/CreateProjectModal";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { EvmIndexBadge, ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
 import {
   getBoqMarginRiskAlerts,
+  getClientOptions,
   getMaterialPriceCatalog,
   getProjectBoqCostBreakdowns,
   getProjectControlDetail,
@@ -44,6 +60,7 @@ export default async function ProjectDetailPage({
 
   const canReadCosting = hasPermission(user.role, "costing:read");
   const canWriteCosting = hasPermission(user.role, "costing:write");
+  const canCreateProject = hasPermission(user.role, "projects:create");
 
   const [
     result,
@@ -51,6 +68,7 @@ export default async function ProjectDetailPage({
     marginAlertsRes,
     costingHistoryRes,
     catalogRes,
+    clientOptionsRes,
   ] = await Promise.all([
     getProjectControlDetail(user, id),
     canReadCosting
@@ -65,6 +83,7 @@ export default async function ProjectDetailPage({
     canWriteCosting
       ? getMaterialPriceCatalog(user, { activeOnly: true })
       : Promise.resolve({ items: [] }),
+    canCreateProject ? getClientOptions(user) : Promise.resolve({ clients: [] }),
   ]);
 
   if (result.notFound) {
@@ -91,9 +110,10 @@ export default async function ProjectDetailPage({
     );
   }
 
-  const { project, boqItems } = result;
+  const { project, parentProject, subprojects, boqItems } = result;
   const canImportBoq = hasPermission(user.role, "boq:import");
   const isBudgeted = hasEstablishedBudget(project.total_budget_bac);
+  const isParentWithChildren = !project.is_subproject && subprojects.length > 0;
 
   const breakdownsRes =
     canReadCosting && boqItems.length > 0
@@ -176,7 +196,7 @@ export default async function ProjectDetailPage({
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/projects"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
@@ -184,6 +204,17 @@ export default async function ProjectDetailPage({
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى المشاريع والرقابة</span>
         </Link>
+        {parentProject ? (
+          <Link
+            href={`/projects/${parentProject.id}`}
+            className="inline-flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 dark:border-accent/30 dark:bg-accent/15 dark:text-accent"
+          >
+            <FolderTree className="h-3.5 w-3.5" />
+            <span>
+              مشروع فرعي تابع لـ: {parentProject.name} ({parentProject.project_code})
+            </span>
+          </Link>
+        ) : null}
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
@@ -287,16 +318,44 @@ export default async function ProjectDetailPage({
       </div>
 
       <section aria-label="مؤشرات القيمة المكتسبة">
-        <h2 className="mb-3 text-base font-bold text-foreground">
-          مؤشرات الأداء والقيمة المكتسبة (EVM)
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-foreground">
+              {isParentWithChildren
+                ? "الملخص التجميعي لمؤشرات الأداء والقيمة المكتسبة (Roll-up EVM)"
+                : "مؤشرات الأداء والقيمة المكتسبة (EVM)"}
+            </h2>
+            {isParentWithChildren ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                يشمل تكاليف وعقود المشروع الرئيسي + مجموع {subprojects.length}{" "}
+                مشاريع فرعية، مع حساب CPI وSPI من المجاميع الكلية.
+              </p>
+            ) : null}
+          </div>
+          {isParentWithChildren ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-lg border border-border bg-muted/50 px-2.5 py-1 text-muted-foreground tabular-nums">
+                عقد الرئيسي: {formatSAR(project.own_contract_value, "0")}
+              </span>
+              <span className="rounded-lg border border-border bg-muted/50 px-2.5 py-1 text-muted-foreground tabular-nums">
+                عقود الفرعية: {formatSAR(project.children_contract_value, "0")}
+              </span>
+              <span className="rounded-lg border border-border bg-muted/50 px-2.5 py-1 text-muted-foreground tabular-nums">
+                AC الرئيسي: {formatSAR(project.own_ac, "0")} • AC الفرعية:{" "}
+                {formatSAR(project.children_ac, "0")}
+              </span>
+            </div>
+          ) : null}
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {currencyKpis.slice(0, 6).map((kpi) => (
             <div
               key={kpi.label}
               className="rounded-2xl border border-border bg-card p-4 shadow-xs"
             >
-              <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
+              <p className="text-xs font-medium text-muted-foreground">
+                {kpi.label}
+              </p>
               <p
                 className={`mt-2 tracking-tight tabular-nums ${
                   kpi.isMuted
@@ -332,7 +391,9 @@ export default async function ProjectDetailPage({
               key={kpi.label}
               className="rounded-2xl border border-border bg-card p-4 shadow-xs"
             >
-              <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
+              <p className="text-xs font-medium text-muted-foreground">
+                {kpi.label}
+              </p>
               <p
                 className={`mt-2 tracking-tight tabular-nums ${
                   kpi.isMuted
@@ -348,6 +409,119 @@ export default async function ProjectDetailPage({
           ))}
         </div>
       </section>
+
+      {!project.is_subproject && (subprojects.length > 0 || canCreateProject) ? (
+        <section className="space-y-3" aria-label="المشاريع الفرعية">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+                <FolderTree className="h-4 w-4 text-primary dark:text-accent" />
+                <span>المشاريع الفرعية التابعة ({subprojects.length})</span>
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                تُجمع مؤشرات هذه المشاريع تلقائياً ضمن الملخص التجميعي للمشروع
+                الرئيسي أعلاه، ويمكن فتح كل مشروع فرعي لإدارته بشكل مستقل.
+              </p>
+            </div>
+            {canCreateProject ? (
+              <CreateProjectModal
+                clients={clientOptionsRes.clients}
+                parentProjects={[
+                  {
+                    id: project.id,
+                    project_code: project.project_code,
+                    name: project.name,
+                  },
+                ]}
+                defaultParentProjectId={project.id}
+                triggerLabel="إضافة مشروع فرعي"
+              />
+            ) : null}
+          </div>
+
+          {subprojects.length > 0 ? (
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[820px] border-collapse text-right text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
+                      <th className="px-4 py-3">المشروع الفرعي والكود</th>
+                      <th className="whitespace-nowrap px-4 py-3">قيمة العقد</th>
+                      <th className="whitespace-nowrap px-4 py-3">BAC</th>
+                      <th className="whitespace-nowrap px-4 py-3">EV</th>
+                      <th className="whitespace-nowrap px-4 py-3">AC</th>
+                      <th className="whitespace-nowrap px-4 py-3">CPI</th>
+                      <th className="whitespace-nowrap px-4 py-3">SPI</th>
+                      <th className="whitespace-nowrap px-4 py-3">فتح</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {subprojects.map((sub) => {
+                      const subBudgeted = hasEstablishedBudget(
+                        sub.total_budget_bac
+                      );
+                      return (
+                        <tr
+                          key={sub.id}
+                          className="transition-colors hover:bg-muted/40"
+                        >
+                          <td className="px-4 py-3.5">
+                            <p className="font-semibold text-foreground">
+                              {sub.name}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                              {sub.project_code}
+                            </p>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 font-medium text-foreground tabular-nums">
+                            {formatSAR(sub.total_contract_value, "—")}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-foreground tabular-nums">
+                            {subBudgeted
+                              ? formatSAR(sub.total_budget_bac, "—")
+                              : NOT_BUDGETED_SHORT_AR}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-foreground tabular-nums">
+                            {formatBudgetDependentSAR(
+                              sub.total_ev,
+                              sub.total_budget_bac,
+                              NOT_BUDGETED_SHORT_AR
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5 text-foreground tabular-nums">
+                            {formatSAR(sub.total_ac, "—")}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <EvmIndexBadge
+                              value={sub.cpi}
+                              isBudgeted={subBudgeted}
+                            />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <EvmIndexBadge
+                              value={sub.spi}
+                              isBudgeted={subBudgeted}
+                            />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <Link
+                              href={`/projects/${sub.id}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-muted dark:text-accent dark:hover:border-accent/40"
+                            >
+                              <span>فتح المشروع</span>
+                              <ArrowLeft className="h-3.5 w-3.5" />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {canReadCosting ? (
         <BoqMarginRiskAlertsPanel
