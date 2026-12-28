@@ -11,6 +11,7 @@ import {
   getDailyLogsPage,
 } from "@/lib/data";
 import { getRiyadhTodayISO } from "@/lib/format";
+import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
 import { hasPermission } from "@/lib/permissions";
 import type { SiteDailyLogStatus } from "@/lib/types";
 
@@ -164,10 +165,15 @@ export default async function DailyLogsPage({
             defaultDate={todayISO}
             capabilities={{
               currentUserId: user.id,
+              userRole: user.role,
               canApprove,
               canCreateOwn,
               canSubmitOwn,
               canSubmitUnowned,
+              canUploadAttachments: canRoleUploadEntityAttachments(
+                user.role,
+                "site_daily_log"
+              ),
             }}
           />
           <Pagination

@@ -8,10 +8,13 @@ import {
   CheckCircle2,
   ClipboardList,
   Loader2,
+  Paperclip,
   Send,
   Users,
   X,
 } from "lucide-react";
+import { EntityAttachmentsPanel } from "./EntityAttachmentsPanel";
+import type { UserRole } from "@/lib/permissions";
 import {
   approveSiteDailyLog,
   rejectSiteDailyLog,
@@ -47,10 +50,12 @@ interface ApprovalFormState {
 
 export interface DailyLogsActionCapabilities {
   currentUserId: string;
+  userRole: UserRole;
   canApprove: boolean;
   canCreateOwn: boolean;
   canSubmitOwn: boolean;
   canSubmitUnowned: boolean;
+  canUploadAttachments: boolean;
 }
 
 function buildInitialApprovalForm(
@@ -115,6 +120,8 @@ export function DailyLogsTable({
   const [rejectionReason, setRejectionReason] = useState("");
   const [modalError, setModalError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [attachmentsLog, setAttachmentsLog] =
+    useState<SiteDailyLogWithProject | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "warning" | "error";
     message: string;
@@ -297,11 +304,7 @@ export function DailyLogsTable({
     }
   };
 
-  const showActionsColumn =
-    capabilities.canApprove ||
-    capabilities.canCreateOwn ||
-    capabilities.canSubmitOwn ||
-    capabilities.canSubmitUnowned;
+  const showActionsColumn = true;
 
   const renderRowActions = (log: SiteDailyLogWithProject, isMobile = false) => {
     const isBusy = busyId === log.id;
@@ -312,6 +315,17 @@ export function DailyLogsTable({
     const isSubmitted =
       log.status === "submitted" || log.status === "pending_approval";
 
+    const attachmentsButton = (
+      <button
+        type="button"
+        onClick={() => setAttachmentsLog(log)}
+        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+      >
+        <Paperclip className="h-3.5 w-3.5 text-sky-700" />
+        <span>المرفقات</span>
+      </button>
+    );
+
     // 1) Own draft -> edit & submit (site_engineer)
     if (isOwnDraft && (capabilities.canCreateOwn || capabilities.canSubmitOwn)) {
       return (
@@ -320,6 +334,7 @@ export function DailyLogsTable({
             isMobile ? "w-full" : ""
           }`}
         >
+          {attachmentsButton}
           {capabilities.canCreateOwn ? (
             <SiteDailyLogModal
               projects={projects}
@@ -353,19 +368,22 @@ export function DailyLogsTable({
     // 2) Unowned incoming WhatsApp draft -> reviewer moves to submitted ("تقديم للمراجعة")
     if (isUnownedDraft && capabilities.canSubmitUnowned) {
       return (
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => void handleSubmitDraft(log, "unowned")}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-100 disabled:opacity-50"
-        >
-          {isBusy ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Send className="h-3.5 w-3.5" />
-          )}
-          <span>تقديم للمراجعة</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {attachmentsButton}
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => void handleSubmitDraft(log, "unowned")}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-100 disabled:opacity-50"
+          >
+            {isBusy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Send className="h-3.5 w-3.5" />
+            )}
+            <span>تقديم للمراجعة</span>
+          </button>
+        </div>
       );
     }
 
@@ -373,16 +391,20 @@ export function DailyLogsTable({
     if (isSubmitted && capabilities.canApprove) {
       if (isOwnLog) {
         return (
-          <span className="text-xs font-medium text-amber-700">
-            بانتظار مراجع آخر
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {attachmentsButton}
+            <span className="text-xs font-medium text-amber-700">
+              بانتظار مراجع آخر
+            </span>
+          </div>
         );
       }
 
       return (
         <div
-          className={`flex items-center gap-2 ${isMobile ? "w-full" : ""}`}
+          className={`flex flex-wrap items-center gap-2 ${isMobile ? "w-full" : ""}`}
         >
+          {attachmentsButton}
           <button
             type="button"
             disabled={isBusy}
@@ -412,7 +434,7 @@ export function DailyLogsTable({
       );
     }
 
-    return <span className="text-xs text-slate-400">—</span>;
+    return attachmentsButton;
   };
 
   if (logs.length === 0) {
@@ -865,6 +887,50 @@ export function DailyLogsTable({
           </div>
         </div>
       )}
+
+      {attachmentsLog ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="مرفقات وصور اليومية"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          onClick={() => setAttachmentsLog(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900">
+                  صور ومرفقات اليومية — {attachmentsLog.project_name || "مشروع غير محدد"}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {formatRiyadhDate(attachmentsLog.log_date)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttachmentsLog(null)}
+                aria-label="إغلاق"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <EntityAttachmentsPanel
+              entityType="site_daily_log"
+              entityId={attachmentsLog.id}
+              entityStatus={attachmentsLog.status}
+              defaultCategory="before_photo"
+              currentUserId={capabilities.currentUserId}
+              userRole={capabilities.userRole}
+              canUpload={capabilities.canUploadAttachments}
+              title="صور قبل وبعد التنفيذ والمرفقات"
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

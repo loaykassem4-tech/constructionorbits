@@ -13,6 +13,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { transitionIpcStatusAction } from "@/app/(dashboard)/projects/[id]/ipcs/actions";
+import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
+import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
 import { formatNullableNumber, formatRiyadhDate, formatSAR } from "@/lib/format";
 import type { UserRole } from "@/lib/permissions";
 import type {
@@ -495,6 +497,20 @@ export function IpcDetailClient({
           </div>
         </div>
       </article>
+
+      {/* Attachments & Evidence — hidden on print */}
+      <div className="print:hidden">
+        <EntityAttachmentsPanel
+          entityType="ipc"
+          entityId={ipc.id}
+          entityStatus={ipc.status}
+          defaultCategory="approval"
+          currentUserId={currentUserId}
+          userRole={userRole}
+          canUpload={canRoleUploadEntityAttachments(userRole, "ipc")}
+          title={`مرفقات المستخلص IPC-${String(ipc.ipc_number).padStart(3, "0")}`}
+        />
+      </div>
 
       {/* Reject Modal — hidden on print */}
       {rejectOpen ? (

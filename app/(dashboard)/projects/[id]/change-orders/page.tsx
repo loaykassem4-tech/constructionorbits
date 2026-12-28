@@ -7,6 +7,7 @@ import { Pagination } from "@/components/Pagination";
 import { ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
 import { getProjectChangeOrders, getProjectControlDetail } from "@/lib/data";
+import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
 import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,10 @@ export default async function ProjectChangeOrdersPage({
   const canReadFinancial = hasPermission(user.role, "financial:read");
   const canCreate = hasPermission(user.role, "change_orders:create");
   const canApprove = hasPermission(user.role, "change_orders:approve");
+  const canUploadAttachments = canRoleUploadEntityAttachments(
+    user.role,
+    "change_order"
+  );
 
   const [detailRes, coRes] = await Promise.all([
     canReadFinancial
@@ -96,8 +101,10 @@ export default async function ProjectChangeOrdersPage({
         boqItems={detailRes.boqItems}
         totalCount={coRes.totalCount}
         currentUserId={user.id}
+        userRole={user.role}
         canCreate={canCreate}
         canApprove={canApprove}
+        canUploadAttachments={canUploadAttachments}
       />
 
       <Pagination

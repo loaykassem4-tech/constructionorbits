@@ -9,6 +9,7 @@ import {
   ChevronUp,
   FileDiff,
   Loader2,
+  Paperclip,
   Plus,
   Send,
   Trash2,
@@ -23,8 +24,10 @@ import {
   type ApproveChangeOrderDraftItem,
 } from "@/app/(dashboard)/projects/[id]/change-orders/actions";
 import { EmptyState } from "@/components/EmptyState";
+import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
 import { LogStatusBadge } from "@/components/StatusBadge";
 import { formatNullableNumber, formatRiyadhDate, formatSAR } from "@/lib/format";
+import type { UserRole } from "@/lib/permissions";
 import type { BoqItemControl, ChangeOrderRow } from "@/lib/types";
 
 interface Notice {
@@ -50,8 +53,10 @@ export function ChangeOrdersClient({
   boqItems,
   totalCount,
   currentUserId,
+  userRole,
   canCreate,
   canApprove,
+  canUploadAttachments,
 }: {
   projectId: string;
   projectStatus: string | null;
@@ -59,12 +64,17 @@ export function ChangeOrdersClient({
   boqItems: BoqItemControl[];
   totalCount: number;
   currentUserId: string;
+  userRole: UserRole;
   canCreate: boolean;
   canApprove: boolean;
+  canUploadAttachments: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [attachmentsCo, setAttachmentsCo] = useState<ChangeOrderRow | null>(
+    null
+  );
 
   // Create modal state
   const [createOpen, setCreateOpen] = useState(false);
@@ -367,6 +377,15 @@ export function ChangeOrdersClient({
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAttachmentsCo(co)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <Paperclip className="h-3.5 w-3.5 text-sky-700" />
+                            <span>المرفقات</span>
+                          </button>
+
                           {canSubmitRow ? (
                             <button
                               type="button"
@@ -408,9 +427,6 @@ export function ChangeOrdersClient({
                             </button>
                           ) : null}
 
-                          {!canSubmitRow && !canApproveRow && !canRejectRow ? (
-                            <span className="text-xs text-slate-400">—</span>
-                          ) : null}
                         </div>
                         {canApproveRow && isCreator ? (
                           <p className="mt-1 text-[11px] text-amber-700">
@@ -1008,6 +1024,50 @@ export function ChangeOrdersClient({
               </button>
             </div>
           </form>
+        </div>
+      ) : null}
+
+      {attachmentsCo ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="مرفقات أمر التغيير"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          onClick={() => setAttachmentsCo(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900">
+                  مرفقات أمر التغيير — {attachmentsCo.co_number}
+                </p>
+                <p className="truncate text-xs text-slate-500">
+                  {attachmentsCo.description}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttachmentsCo(null)}
+                aria-label="إغلاق"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <EntityAttachmentsPanel
+              entityType="change_order"
+              entityId={attachmentsCo.id}
+              entityStatus={attachmentsCo.status}
+              defaultCategory="approval"
+              currentUserId={currentUserId}
+              userRole={userRole}
+              canUpload={canUploadAttachments}
+              title="اعتمادات ومستندات أمر التغيير"
+            />
+          </div>
         </div>
       ) : null}
     </div>

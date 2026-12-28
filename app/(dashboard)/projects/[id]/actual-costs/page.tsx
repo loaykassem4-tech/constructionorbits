@@ -7,6 +7,9 @@ import { Pagination } from "@/components/Pagination";
 import { ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
 import { getProjectActualCosts, getProjectControlDetail } from "@/lib/data";
+import {
+  canRoleUploadEntityAttachments,
+} from "@/lib/attachment-types";
 import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +33,10 @@ export default async function ProjectActualCostsPage({
   });
 
   const canWrite = hasPermission(user.role, "actual_costs:write");
+  const canUploadAttachments = canRoleUploadEntityAttachments(
+    user.role,
+    "actual_cost"
+  );
 
   const [detailRes, costsRes] = await Promise.all([
     getProjectControlDetail(user, id),
@@ -78,6 +85,9 @@ export default async function ProjectActualCostsPage({
         totalCount={costsRes.totalCount}
         boqItems={detailRes.boqItems}
         canWrite={canWrite}
+        currentUserId={user.id}
+        userRole={user.role}
+        canUploadAttachments={canUploadAttachments}
       />
 
       <Pagination

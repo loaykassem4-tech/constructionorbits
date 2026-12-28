@@ -6,13 +6,16 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  Paperclip,
   Plus,
   Wallet,
   X,
 } from "lucide-react";
 import { recordActualCostAction } from "@/app/(dashboard)/projects/[id]/actual-costs/actions";
 import { EmptyState } from "@/components/EmptyState";
+import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
 import { formatRiyadhDate, formatSAR } from "@/lib/format";
+import type { UserRole } from "@/lib/permissions";
 import type { ActualCostRow, BoqItemControl, CostCategory } from "@/lib/types";
 
 const CATEGORY_OPTIONS: ReadonlyArray<{ value: CostCategory; label: string }> = [
@@ -48,12 +51,18 @@ export function ActualCostsClient({
   totalCount,
   boqItems,
   canWrite,
+  currentUserId,
+  userRole,
+  canUploadAttachments,
 }: {
   projectId: string;
   actualCosts: ActualCostRow[];
   totalCount: number;
   boqItems: BoqItemControl[];
   canWrite: boolean;
+  currentUserId: string;
+  userRole: UserRole;
+  canUploadAttachments: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -63,6 +72,9 @@ export function ActualCostsClient({
   } | null>(null);
 
   const [open, setOpen] = useState(false);
+  const [attachmentsCost, setAttachmentsCost] = useState<ActualCostRow | null>(
+    null
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
 
@@ -188,6 +200,7 @@ export function ActualCostsClient({
                   <th className="min-w-[200px] px-4 py-3.5">الوصف</th>
                   <th className="whitespace-nowrap px-4 py-3.5">المرجع</th>
                   <th className="whitespace-nowrap px-4 py-3.5">المبلغ</th>
+                  <th className="whitespace-nowrap px-4 py-3.5">المرفقات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -215,6 +228,16 @@ export function ActualCostsClient({
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-slate-900">
                         {formatSAR(cost.amount)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setAttachmentsCost(cost)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Paperclip className="h-3.5 w-3.5 text-sky-700" />
+                          <span>المرفقات</span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -409,6 +432,53 @@ export function ActualCostsClient({
               </button>
             </div>
           </form>
+        </div>
+      ) : null}
+
+      {attachmentsCost ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="فواتير ومرفقات التكلفة الفعلية"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          onClick={() => setAttachmentsCost(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-900">
+                  مرفقات التكلفة — {formatSAR(attachmentsCost.amount)}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {formatRiyadhDate(attachmentsCost.cost_date)}
+                  {attachmentsCost.reference_no
+                    ? ` • مرجع: ${attachmentsCost.reference_no}`
+                    : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttachmentsCost(null)}
+                aria-label="إغلاق"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <EntityAttachmentsPanel
+              entityType="actual_cost"
+              entityId={attachmentsCost.id}
+              entityStatus={attachmentsCost.status}
+              defaultCategory="invoice"
+              currentUserId={currentUserId}
+              userRole={userRole}
+              canUpload={canUploadAttachments}
+              title="فواتير ومستندات الصرف"
+            />
+          </div>
         </div>
       ) : null}
     </div>
