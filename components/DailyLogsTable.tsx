@@ -319,9 +319,9 @@ export function DailyLogsTable({
       <button
         type="button"
         onClick={() => setAttachmentsLog(log)}
-        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+        className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
       >
-        <Paperclip className="h-3.5 w-3.5 text-sky-700" />
+        <Paperclip className="h-3.5 w-3.5 text-primary dark:text-accent" />
         <span>المرفقات</span>
       </button>
     );
@@ -374,7 +374,7 @@ export function DailyLogsTable({
             type="button"
             disabled={isBusy}
             onClick={() => void handleSubmitDraft(log, "unowned")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 disabled:opacity-50 dark:border-accent/30 dark:bg-accent/15 dark:text-accent"
           >
             {isBusy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -393,7 +393,7 @@ export function DailyLogsTable({
         return (
           <div className="flex flex-wrap items-center gap-2">
             {attachmentsButton}
-            <span className="text-xs font-medium text-amber-700">
+            <span className="text-xs font-medium text-warning">
               بانتظار مراجع آخر
             </span>
           </div>
@@ -424,7 +424,7 @@ export function DailyLogsTable({
             type="button"
             disabled={isBusy}
             onClick={() => openModal(log, "reject")}
-            className={`inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex items-center justify-center gap-1 rounded-lg border border-red-300/70 bg-card px-2.5 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-500/30 dark:hover:bg-red-500/10 ${
               isMobile ? "flex-1 py-2" : ""
             }`}
           >
@@ -454,10 +454,10 @@ export function DailyLogsTable({
           role="status"
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             feedback.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              ? "border-emerald-300/70 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
               : feedback.type === "warning"
-                ? "border-amber-200 bg-amber-50 text-amber-900"
-                : "border-red-200 bg-red-50 text-red-900"
+                ? "border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                : "border-red-300/70 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -480,11 +480,11 @@ export function DailyLogsTable({
       )}
 
       {/* Desktop Table */}
-      <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
+      <div className="hidden overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:block">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-right text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
+              <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                 <th className="px-4 py-3.5">المشروع</th>
                 <th className="whitespace-nowrap px-4 py-3.5">تاريخ اليومية</th>
                 <th className="whitespace-nowrap px-4 py-3.5">العمالة</th>
@@ -496,42 +496,42 @@ export function DailyLogsTable({
                 ) : null}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {logs.map((log) => (
                 <tr
                   key={log.id}
-                  className="align-top transition-colors hover:bg-slate-50/60"
+                  className="align-top transition-colors hover:bg-muted/40"
                 >
                   <td className="px-4 py-4">
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-semibold text-foreground">
                       {log.project_name || "مشروع غير محدد"}
                     </p>
                     {log.project_code ? (
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                         {log.project_code}
                       </p>
                     ) : null}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-4 text-foreground">
                     <div>{formatRiyadhDate(log.log_date)}</div>
                     {formatRiyadhTime(log.created_at) ? (
-                      <div className="mt-0.5 text-xs text-slate-500">
+                      <div className="mt-0.5 text-xs text-muted-foreground">
                         {formatRiyadhTime(log.created_at)}
                       </div>
                     ) : null}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-4">
+                  <td className="whitespace-nowrap px-4 py-4 tabular-nums">
                     {log.labor_count !== null &&
                     log.labor_count !== undefined ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-900">
-                        <Users className="h-3.5 w-3.5 text-slate-400" />
+                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                        <Users className="h-3.5 w-3.5 text-muted-foreground" />
                         {formatNullableNumber(log.labor_count)}
                       </span>
                     ) : (
-                      <span className="text-slate-400">—</span>
+                      <span className="text-muted-foreground">—</span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-600">
+                  <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
                     {getSourceChannelLabel(log.source_channel)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-4">
@@ -539,34 +539,34 @@ export function DailyLogsTable({
                   </td>
                   <td className="max-w-md px-4 py-4">
                     {log.notes ? (
-                      <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                      <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
                         {log.notes}
                       </p>
                     ) : (
-                      <span className="text-slate-400">—</span>
+                      <span className="text-muted-foreground">—</span>
                     )}
                     {log.status === "rejected" && log.rejection_reason ? (
-                      <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-800">
+                      <p className="mt-2 rounded-lg border border-red-300/70 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
                         سبب الرفض: {log.rejection_reason}
                       </p>
                     ) : null}
                     {(log.executed_qty !== null ||
                       log.consultant_approved_qty !== null ||
                       log.billed_qty !== null) && (
-                      <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
+                      <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
                         {log.executed_qty !== null && (
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                          <span className="rounded-md bg-muted px-2 py-0.5 tabular-nums text-foreground">
                             المنفذ: {formatNullableNumber(log.executed_qty)}
                           </span>
                         )}
                         {log.consultant_approved_qty !== null && (
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                          <span className="rounded-md bg-muted px-2 py-0.5 tabular-nums text-foreground">
                             معتمد الاستشاري:{" "}
                             {formatNullableNumber(log.consultant_approved_qty)}
                           </span>
                         )}
                         {log.billed_qty !== null && (
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5">
+                          <span className="rounded-md bg-muted px-2 py-0.5 tabular-nums text-foreground">
                             المفوتر: {formatNullableNumber(log.billed_qty)}
                           </span>
                         )}
@@ -590,14 +590,14 @@ export function DailyLogsTable({
         {logs.map((log) => (
           <div
             key={log.id}
-            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+            className="rounded-2xl border border-border bg-card p-4 shadow-xs"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-semibold text-slate-900">
+                <p className="font-semibold text-foreground">
                   {log.project_name || "مشروع غير محدد"}
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {formatRiyadhDate(log.log_date)}
                   {formatRiyadhTime(log.created_at)
                     ? ` • ${formatRiyadhTime(log.created_at)}`
@@ -608,35 +608,35 @@ export function DailyLogsTable({
               <LogStatusBadge status={log.status} />
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-800">
-                <Users className="h-3.5 w-3.5 text-slate-500" />
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2.5 py-1 font-medium text-foreground tabular-nums">
+                <Users className="h-3.5 w-3.5 text-muted-foreground" />
                 العمالة:{" "}
                 {log.labor_count !== null && log.labor_count !== undefined
                   ? formatNullableNumber(log.labor_count)
                   : "—"}
               </span>
               {log.executed_qty !== null && (
-                <span className="rounded-lg bg-slate-100 px-2.5 py-1">
+                <span className="rounded-lg bg-muted px-2.5 py-1 text-foreground tabular-nums">
                   المنفذ: {formatNullableNumber(log.executed_qty)}
                 </span>
               )}
             </div>
 
             {log.notes ? (
-              <p className="mt-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">
+              <p className="mt-3 whitespace-pre-line rounded-xl bg-muted/60 p-3 text-sm leading-relaxed text-foreground">
                 {log.notes}
               </p>
             ) : null}
 
             {log.status === "rejected" && log.rejection_reason ? (
-              <p className="mt-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+              <p className="mt-2.5 rounded-xl border border-red-300/70 bg-red-50 px-3 py-2 text-xs font-medium text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
                 سبب الرفض: {log.rejection_reason}
               </p>
             ) : null}
 
             {showActionsColumn ? (
-              <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3">
+              <div className="mt-4 flex items-center gap-2 border-t border-border pt-3">
                 {renderRowActions(log, true)}
               </div>
             ) : null}
@@ -657,18 +657,18 @@ export function DailyLogsTable({
             onClick={closeModal}
             aria-hidden="true"
           />
-          <div className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <div className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3
                   id="confirm-log-action-title"
-                  className="text-base font-bold text-slate-900"
+                  className="text-base font-bold text-foreground"
                 >
                   {confirmState.action === "approve"
                     ? "اعتماد التقرير اليومي وربطه بجدول الكميات"
                     : "رفض التقرير اليومي"}
                 </h3>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {confirmState.log.project_name || "مشروع غير محدد"} •{" "}
                   {formatRiyadhDate(confirmState.log.log_date)}
                 </p>
@@ -677,7 +677,7 @@ export function DailyLogsTable({
                 type="button"
                 disabled={Boolean(busyId)}
                 onClick={closeModal}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+                className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
                 aria-label="إغلاق"
               >
                 <X className="h-4 w-4" />
@@ -689,11 +689,11 @@ export function DailyLogsTable({
                 <div>
                   <label
                     htmlFor="approve-boq-item"
-                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                    className="mb-1.5 block text-xs font-semibold text-foreground"
                   >
                     بند جدول الكميات (BOQ)
                     {modalProjectBoqItems.length > 0 ? (
-                      <span className="mr-1 text-red-600">*</span>
+                      <span className="mr-1 text-danger">*</span>
                     ) : null}
                   </label>
                   {modalProjectBoqItems.length > 0 ? (
@@ -708,7 +708,7 @@ export function DailyLogsTable({
                           boqItemId: e.target.value,
                         }));
                       }}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60"
                     >
                       <option value="">اختر بند جدول الكميات...</option>
                       {modalProjectBoqItems.map((item) => (
@@ -719,7 +719,7 @@ export function DailyLogsTable({
                       ))}
                     </select>
                   ) : (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <div className="rounded-xl border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
                       لا توجد بنود جدول كميات مسجلة لهذا المشروع (سيتم الاعتماد
                       بدون ربط بند).
                     </div>
@@ -730,9 +730,9 @@ export function DailyLogsTable({
                   <div>
                     <label
                       htmlFor="approve-executed-qty"
-                      className="mb-1.5 block text-xs font-semibold text-slate-700"
+                      className="mb-1.5 block text-xs font-semibold text-foreground"
                     >
-                      الكمية المنفذة <span className="text-red-600">*</span>
+                      الكمية المنفذة <span className="text-danger">*</span>
                     </label>
                     <input
                       id="approve-executed-qty"
@@ -749,16 +749,16 @@ export function DailyLogsTable({
                           executedQty: e.target.value,
                         }));
                       }}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="approve-consultant-qty"
-                      className="mb-1.5 block text-xs font-semibold text-slate-700"
+                      className="mb-1.5 block text-xs font-semibold text-foreground"
                     >
-                      معتمد الاستشاري <span className="text-red-600">*</span>
+                      معتمد الاستشاري <span className="text-danger">*</span>
                     </label>
                     <input
                       id="approve-consultant-qty"
@@ -775,16 +775,16 @@ export function DailyLogsTable({
                           consultantApprovedQty: e.target.value,
                         }));
                       }}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="approve-billed-qty"
-                      className="mb-1.5 block text-xs font-semibold text-slate-700"
+                      className="mb-1.5 block text-xs font-semibold text-foreground"
                     >
-                      الكمية المفوترة <span className="text-red-600">*</span>
+                      الكمية المفوترة <span className="text-danger">*</span>
                     </label>
                     <input
                       id="approve-billed-qty"
@@ -801,19 +801,19 @@ export function DailyLogsTable({
                           billedQty: e.target.value,
                         }));
                       }}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 disabled:bg-slate-50"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground tabular-nums focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60"
                     />
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted-foreground">
                   يجب أن تكون الكمية المفوترة أقل من أو تساوي معتمد الاستشاري،
                   ومعتمد الاستشاري أقل من أو يساوي الكمية المنفذة.
                 </p>
               </div>
             ) : (
               <div className="mt-4 space-y-3">
-                <p className="text-sm leading-relaxed text-slate-600">
+                <p className="text-sm leading-relaxed text-muted-foreground">
                   يرجى توضيح سبب رفض التقرير اليومي لمشروع «
                   {confirmState.log.project_name || "مشروع غير محدد"}» بتاريخ{" "}
                   {formatRiyadhDate(confirmState.log.log_date)} ليتم تسجيله في
@@ -822,9 +822,9 @@ export function DailyLogsTable({
                 <div>
                   <label
                     htmlFor="reject-reason-input"
-                    className="mb-1.5 block text-xs font-semibold text-slate-700"
+                    className="mb-1.5 block text-xs font-semibold text-foreground"
                   >
-                    سبب الرفض <span className="text-red-600">*</span>
+                    سبب الرفض <span className="text-danger">*</span>
                   </label>
                   <textarea
                     id="reject-reason-input"
@@ -837,7 +837,7 @@ export function DailyLogsTable({
                       setRejectionReason(e.target.value);
                     }}
                     placeholder="مثال: الكمية المنفذة غير مطابقة لمحضر الاستلام الميداني..."
-                    className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20 disabled:bg-slate-50"
+                    className="w-full resize-y rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-danger focus:outline-none focus:ring-2 focus:ring-danger/20 disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -846,9 +846,9 @@ export function DailyLogsTable({
             {modalError ? (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-red-300/70 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                 <span>{modalError}</span>
               </div>
             ) : null}
@@ -858,7 +858,7 @@ export function DailyLogsTable({
                 type="button"
                 disabled={Boolean(busyId)}
                 onClick={closeModal}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50"
               >
                 إلغاء
               </button>
@@ -897,15 +897,15 @@ export function DailyLogsTable({
           onClick={() => setAttachmentsLog(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-slate-900">
+                <p className="truncate text-sm font-bold text-foreground">
                   صور ومرفقات اليومية — {attachmentsLog.project_name || "مشروع غير محدد"}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   {formatRiyadhDate(attachmentsLog.log_date)}
                 </p>
               </div>
@@ -913,7 +913,7 @@ export function DailyLogsTable({
                 type="button"
                 onClick={() => setAttachmentsLog(null)}
                 aria-label="إغلاق"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-5 w-5" />
               </button>

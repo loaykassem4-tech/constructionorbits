@@ -52,10 +52,10 @@ export default async function QuotesPage({
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             مراجعة عروض الأسعار
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             تقارير التدقيق الحسابي وفحص ضريبة القيمة المضافة (15%) والملاحظات
             الفنية (بالريال السعودي SAR).
           </p>
@@ -67,14 +67,14 @@ export default async function QuotesPage({
               href={quoteAuditUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-slate-800"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover"
             >
               <span>مراجعة عرض سعر جديد</span>
               <ExternalLink className="h-4 w-4" />
             </a>
           ) : (
-            <div className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900">
-              <Info className="h-4 w-4 shrink-0 text-amber-600" />
+            <div className="inline-flex items-center gap-2 rounded-xl border border-amber-300/70 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <Info className="h-4 w-4 shrink-0 text-warning" />
               <span>رابط نموذج مراجعة عرض سعر جديد غير مهيأ حالياً.</span>
             </div>
           )

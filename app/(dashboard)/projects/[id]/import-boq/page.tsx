@@ -30,7 +30,7 @@ export default async function ImportBoqPage({
       <div className="space-y-6">
         <Link
           href={`/projects/${id}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
         >
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى المشروع</span>

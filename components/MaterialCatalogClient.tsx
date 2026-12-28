@@ -47,16 +47,16 @@ export function MaterialCatalogClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="بحث بالكود، الاسم، أو المورد..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-9 pl-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-600/15"
+              className="w-full rounded-xl border border-border bg-background py-2 pr-9 pl-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
             />
           </div>
 
@@ -64,7 +64,7 @@ export function MaterialCatalogClient({
             value={discipline}
             onChange={(e) => setDiscipline(e.target.value)}
             aria-label="تصفية حسب التخصص"
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sky-600 focus:outline-none"
+            className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none"
           >
             {DISCIPLINE_FILTERS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -74,14 +74,14 @@ export function MaterialCatalogClient({
           </select>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
+        <div className="inline-flex rounded-xl border border-border bg-muted/60 p-1">
           <button
             type="button"
             onClick={() => setActiveOnly(true)}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               activeOnly
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             النشط فقط
@@ -91,8 +91,8 @@ export function MaterialCatalogClient({
             onClick={() => setActiveOnly(false)}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
               !activeOnly
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             السجل الكامل
@@ -111,11 +111,11 @@ export function MaterialCatalogClient({
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] border-collapse text-right text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                   <th className="whitespace-nowrap px-4 py-3.5">كود المادة</th>
                   <th className="min-w-[200px] px-4 py-3.5">اسم المادة</th>
                   <th className="whitespace-nowrap px-4 py-3.5">التخصص</th>
@@ -131,51 +131,51 @@ export function MaterialCatalogClient({
                   ) : null}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {filtered.map((item) => (
                   <tr
                     key={item.id}
-                    className={`transition-colors hover:bg-slate-50/60 ${
+                    className={`transition-colors hover:bg-muted/40 ${
                       item.is_active ? "" : "opacity-70"
                     }`}
                   >
-                    <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-slate-900">
+                    <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-foreground">
                       {item.item_code}
                     </td>
                     <td className="px-4 py-3.5">
-                      <p className="font-medium text-slate-900">
+                      <p className="font-medium text-foreground">
                         {item.name_ar}
                       </p>
                       {item.name_en ? (
                         <p
-                          className="mt-0.5 text-xs text-slate-500"
+                          className="mt-0.5 text-xs text-muted-foreground"
                           dir="ltr"
                         >
                           {item.name_en}
                         </p>
                       ) : null}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs font-medium text-slate-700">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-xs font-medium text-foreground">
                       {getMepSpecialtyLabel(item.discipline)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
                       {item.unit}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 font-bold text-slate-900 tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-3.5 font-bold text-foreground tabular-nums">
                       {formatSAR(item.unit_price)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
                       {item.supplier_name || "—"}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
                       {formatRiyadhDate(item.effective_date, "—")}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
                           item.is_active
-                            ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                            : "bg-slate-100 text-slate-600 ring-slate-200"
+                            ? "bg-emerald-50 text-emerald-900 ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30"
+                            : "bg-muted text-muted-foreground ring-border"
                         }`}
                       >
                         {item.is_active ? "نشط" : "مؤرشف"}

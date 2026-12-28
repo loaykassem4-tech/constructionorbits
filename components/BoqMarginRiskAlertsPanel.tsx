@@ -69,37 +69,37 @@ export function BoqMarginRiskAlertsPanel({
       key: "all",
       label: "الكل",
       count: counts.total,
-      tone: "border-slate-200 bg-white text-slate-800",
+      tone: "border-border bg-card text-foreground",
     },
     {
       key: "is_unbudgeted",
       label: "بدون ميزانية",
       count: counts.is_unbudgeted,
-      tone: "border-slate-300 bg-slate-50 text-slate-700",
+      tone: "border-border bg-muted text-foreground",
     },
     {
       key: "is_loss_item",
       label: "بند خاسر",
       count: counts.is_loss_item,
-      tone: "border-red-200 bg-red-50 text-red-800",
+      tone: "border-red-300/70 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200",
     },
     {
       key: "is_qty_overrun",
       label: "تجاوز كمية",
       count: counts.is_qty_overrun,
-      tone: "border-amber-200 bg-amber-50 text-amber-800",
+      tone: "border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200",
     },
     {
       key: "is_cost_overrun",
       label: "تجاوز تكلفة",
       count: counts.is_cost_overrun,
-      tone: "border-orange-200 bg-orange-50 text-orange-800",
+      tone: "border-orange-300/70 bg-orange-50 text-orange-900 dark:border-orange-500/30 dark:bg-orange-500/15 dark:text-orange-200",
     },
     {
       key: "is_price_drift",
       label: "تغير سعر مادة",
       count: counts.is_price_drift,
-      tone: "border-purple-200 bg-purple-50 text-purple-800",
+      tone: "border-purple-300/70 bg-purple-50 text-purple-900 dark:border-purple-500/30 dark:bg-purple-500/15 dark:text-purple-200",
     },
   ];
 
@@ -110,19 +110,19 @@ export function BoqMarginRiskAlertsPanel({
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <ShieldAlert className="h-5 w-5 text-amber-600" />
+          <ShieldAlert className="h-5 w-5 text-warning" />
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-foreground">
               التكلفة وتنبيهات هوامش الربح (Margin &amp; Risk Alerts)
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               مرئي فقط للأدوار المالية والمكتب الفني والإدارة. يراقب البنود غير
               المسعّرة، الخاسرة، تجاوزات الكميات والتكاليف، وتغير أسعار المواد.
             </p>
           </div>
         </div>
         {hasFinancialHistory ? (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
             <AlertTriangle className="h-3.5 w-3.5" />
             <span>يتطلب سبب عند تعديل الميزانية</span>
           </span>
@@ -139,11 +139,11 @@ export function BoqMarginRiskAlertsPanel({
               type="button"
               onClick={() => setFilter(chip.key)}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${chip.tone} ${
-                active ? "ring-2 ring-sky-500/40 ring-offset-1" : "opacity-85 hover:opacity-100"
+                active ? "ring-2 ring-accent/50 ring-offset-1 ring-offset-background" : "opacity-85 hover:opacity-100"
               }`}
             >
               <span>{chip.label}</span>
-              <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-[11px] tabular-nums">
+              <span className="rounded-full bg-black/10 px-1.5 py-0.5 text-[11px] tabular-nums dark:bg-white/10">
                 {chip.count}
               </span>
             </button>
@@ -152,19 +152,19 @@ export function BoqMarginRiskAlertsPanel({
       </div>
 
       {alerts.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500 shadow-xs">
+        <div className="rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground shadow-xs">
           لا توجد بنود جدول كميات لعرض تحليل التكلفة حالياً.
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-6 text-center text-sm font-medium text-emerald-800">
+        <div className="rounded-2xl border border-emerald-300/70 bg-emerald-50/70 p-6 text-center text-sm font-medium text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
           لا توجد بنود تطابق هذا التنبيه حالياً.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1040px] border-collapse text-right text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                   <th className="whitespace-nowrap px-3.5 py-3.5">البند</th>
                   <th className="whitespace-nowrap px-3.5 py-3.5">
                     سعر العقد
@@ -181,7 +181,7 @@ export function BoqMarginRiskAlertsPanel({
                   ) : null}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {filtered.map((row) => {
                   const isNegativeMargin =
                     row.projected_margin_sar !== null &&
@@ -190,24 +190,24 @@ export function BoqMarginRiskAlertsPanel({
                   return (
                     <tr
                       key={row.boq_item_id}
-                      className={`transition-colors hover:bg-slate-50/60 ${
-                        row.is_loss_item ? "bg-red-50/35" : ""
+                      className={`transition-colors hover:bg-muted/40 ${
+                        row.is_loss_item ? "bg-red-50/40 dark:bg-red-500/10" : ""
                       }`}
                     >
                       <td className="px-3.5 py-3.5">
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-foreground">
                           {row.item_code}
                         </p>
-                        <p className="mt-0.5 line-clamp-1 max-w-[260px] text-xs text-slate-500">
+                        <p className="mt-0.5 line-clamp-1 max-w-[260px] text-xs text-muted-foreground">
                           {row.title}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-800 tabular-nums">
+                      <td className="whitespace-nowrap px-3.5 py-3.5 text-foreground tabular-nums">
                         {formatSAR(row.contract_unit_price)}
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3.5 font-semibold text-slate-900 tabular-nums">
+                      <td className="whitespace-nowrap px-3.5 py-3.5 font-semibold text-foreground tabular-nums">
                         {row.is_unbudgeted ? (
-                          <span className="text-xs font-medium text-slate-400">
+                          <span className="text-xs font-medium text-muted-foreground">
                             غير مسعّر
                           </span>
                         ) : (
@@ -216,13 +216,13 @@ export function BoqMarginRiskAlertsPanel({
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-3.5 tabular-nums">
                         {row.projected_margin_sar === null ? (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-muted-foreground">—</span>
                         ) : (
                           <div
                             className={`font-semibold ${
                               isNegativeMargin
-                                ? "text-red-700"
-                                : "text-emerald-700"
+                                ? "text-danger"
+                                : "text-success"
                             }`}
                           >
                             <span>{formatSAR(row.projected_margin_sar)}</span>
@@ -237,32 +237,32 @@ export function BoqMarginRiskAlertsPanel({
                       <td className="px-3.5 py-3.5">
                         <div className="flex flex-wrap gap-1.5">
                           {row.is_unbudgeted ? (
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground ring-1 ring-inset ring-border">
                               بدون ميزانية
                             </span>
                           ) : null}
                           {row.is_loss_item ? (
-                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800 ring-1 ring-inset ring-red-200">
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30">
                               بند خاسر
                             </span>
                           ) : null}
                           {row.is_qty_overrun ? (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
                               تجاوز كمية
                             </span>
                           ) : null}
                           {row.is_cost_overrun ? (
-                            <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-800 ring-1 ring-inset ring-orange-200">
+                            <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-900 ring-1 ring-inset ring-orange-300 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-400/30">
                               تجاوز تكلفة
                             </span>
                           ) : null}
                           {row.is_price_drift ? (
-                            <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800 ring-1 ring-inset ring-purple-200">
+                            <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-900 ring-1 ring-inset ring-purple-300 dark:bg-purple-500/15 dark:text-purple-200 dark:ring-purple-400/30">
                               تغير سعر مادة
                             </span>
                           ) : null}
                           {!hasAnyRisk(row) ? (
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30">
                               سليم
                             </span>
                           ) : null}

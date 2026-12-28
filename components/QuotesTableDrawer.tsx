@@ -127,7 +127,7 @@ function formatPrimitiveValue(key: string | null, value: unknown): string {
 
 function StoredJsonBlock({ value }: { value: unknown }) {
   if (isEmptyJsonValue(value)) {
-    return <p className="text-sm text-slate-400">غير متوفر</p>;
+    return <p className="text-sm text-muted-foreground">غير متوفر</p>;
   }
 
   if (
@@ -136,7 +136,7 @@ function StoredJsonBlock({ value }: { value: unknown }) {
     typeof value === "boolean"
   ) {
     return (
-      <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
+      <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
         {formatPrimitiveValue(null, value)}
       </p>
     );
@@ -148,17 +148,17 @@ function StoredJsonBlock({ value }: { value: unknown }) {
         {value.map((item, idx) => (
           <li
             key={idx}
-            className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-sm"
+            className="rounded-xl border border-border bg-muted/40 p-3.5 text-sm"
           >
             {item !== null && typeof item === "object" && !Array.isArray(item) ? (
               <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {Object.entries(item as Record<string, unknown>).map(
                   ([k, v]) => (
                     <div key={k} className="min-w-0">
-                      <dt className="text-xs font-medium text-slate-500">
+                      <dt className="text-xs font-medium text-muted-foreground">
                         {getFieldLabel(k)}
                       </dt>
-                      <dd className="mt-0.5 break-words font-medium text-slate-900">
+                      <dd className="mt-0.5 break-words font-medium text-foreground">
                         {typeof v === "object" && v !== null ? (
                           <StoredJsonBlock value={v} />
                         ) : (
@@ -170,7 +170,7 @@ function StoredJsonBlock({ value }: { value: unknown }) {
                 )}
               </dl>
             ) : (
-              <p className="whitespace-pre-line leading-relaxed text-slate-800">
+              <p className="whitespace-pre-line leading-relaxed text-foreground">
                 {formatPrimitiveValue(null, item)}
               </p>
             )}
@@ -182,13 +182,13 @@ function StoredJsonBlock({ value }: { value: unknown }) {
 
   // Plain object
   return (
-    <dl className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-sm sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-muted/40 p-3.5 text-sm sm:grid-cols-2">
       {Object.entries(value as Record<string, unknown>).map(([k, v]) => (
         <div key={k} className="min-w-0">
-          <dt className="text-xs font-medium text-slate-500">
+          <dt className="text-xs font-medium text-muted-foreground">
             {getFieldLabel(k)}
           </dt>
-          <dd className="mt-0.5 break-words font-medium text-slate-900">
+          <dd className="mt-0.5 break-words font-medium text-foreground">
             {typeof v === "object" && v !== null ? (
               <StoredJsonBlock value={v} />
             ) : (
@@ -227,11 +227,11 @@ export function QuotesTableDrawer({
   return (
     <>
       {/* Desktop Table */}
-      <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
+      <div className="hidden overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:block">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-right text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
+              <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                 <th className="px-4 py-3.5">مرجع عرض السعر</th>
                 <th className="whitespace-nowrap px-4 py-3.5">تاريخ المراجعة</th>
                 <th className="whitespace-nowrap px-4 py-3.5">حالة المراجعة</th>
@@ -247,7 +247,7 @@ export function QuotesTableDrawer({
                 <th className="px-4 py-3.5" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {reports.map((report) => {
                 const mathCount = countJsonItems(report.confirmed_math_errors);
                 const conflictsCount = countJsonItems(
@@ -259,53 +259,53 @@ export function QuotesTableDrawer({
                   <tr
                     key={report.id}
                     onClick={() => setSelectedReport(report)}
-                    className="cursor-pointer transition-colors hover:bg-slate-50"
+                    className="cursor-pointer transition-colors hover:bg-muted/40"
                   >
                     <td className="px-4 py-4">
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-foreground">
                         {report.quote_number_ref || "غير متوفر"}
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+                      <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
                         {report.id.slice(0, 8)}
                       </p>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-700">
+                    <td className="whitespace-nowrap px-4 py-4 text-foreground">
                       {formatRiyadhDateTime(report.created_at)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4">
                       <ReviewStatusBadge status={report.review_status} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4">
+                    <td className="whitespace-nowrap px-4 py-4 tabular-nums">
                       {mathCount === null ? (
-                        <span className="text-slate-400">غير متوفر</span>
+                        <span className="text-muted-foreground">غير متوفر</span>
                       ) : mathCount > 0 ? (
-                        <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                        <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30">
                           {mathCount}
                         </span>
                       ) : (
-                        <span className="text-emerald-700">0</span>
+                        <span className="text-success">0</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4">
+                    <td className="whitespace-nowrap px-4 py-4 tabular-nums">
                       {conflictsCount === null ? (
-                        <span className="text-slate-400">غير متوفر</span>
+                        <span className="text-muted-foreground">غير متوفر</span>
                       ) : conflictsCount > 0 ? (
-                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
                           {conflictsCount}
                         </span>
                       ) : (
-                        <span className="text-slate-600">0</span>
+                        <span className="text-muted-foreground">0</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-700">
+                    <td className="whitespace-nowrap px-4 py-4 text-foreground tabular-nums">
                       {notesCount === null ? (
-                        <span className="text-slate-400">غير متوفر</span>
+                        <span className="text-muted-foreground">غير متوفر</span>
                       ) : (
                         notesCount
                       )}
                     </td>
                     <td className="px-4 py-4 text-left">
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-700">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary dark:text-accent">
                         عرض التقرير
                         <ChevronLeft className="h-4 w-4" />
                       </span>
@@ -328,25 +328,25 @@ export function QuotesTableDrawer({
               key={report.id}
               type="button"
               onClick={() => setSelectedReport(report)}
-              className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-right shadow-xs transition-colors hover:border-slate-300"
+              className="w-full rounded-2xl border border-border bg-card p-4 text-right shadow-xs transition-colors hover:border-primary/40"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-slate-900">
+                  <p className="font-semibold text-foreground">
                     {report.quote_number_ref || "غير متوفر"}
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     {formatRiyadhDateTime(report.created_at)}
                   </p>
                 </div>
                 <ReviewStatusBadge status={report.review_status} />
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700">
+                <span className="rounded-lg bg-muted px-2.5 py-1 text-foreground tabular-nums">
                   أخطاء حسابية:{" "}
                   {mathCount === null ? "غير متوفر" : mathCount}
                 </span>
-                <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700">
+                <span className="rounded-lg bg-muted px-2.5 py-1 text-foreground tabular-nums">
                   تعارضات فنية:{" "}
                   {conflictsCount === null ? "غير متوفر" : conflictsCount}
                 </span>
@@ -369,33 +369,33 @@ export function QuotesTableDrawer({
             onClick={() => setSelectedReport(null)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
+          <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col border-s border-border bg-card shadow-2xl">
             {/* Drawer Header */}
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
+            <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2
                     id="quote-drawer-title"
-                    className="text-lg font-bold text-slate-900"
+                    className="text-lg font-bold text-foreground"
                   >
                     تقرير مراجعة عرض السعر
                   </h2>
                   <ReviewStatusBadge status={selectedReport.review_status} />
                 </div>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-muted-foreground">
                   المرجع:{" "}
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-foreground">
                     {selectedReport.quote_number_ref || "غير متوفر"}
                   </span>
                 </p>
-                <p className="mt-0.5 text-xs text-slate-400">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   تاريخ التدقيق: {formatRiyadhDateTime(selectedReport.created_at)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
                 aria-label="إغلاق التقرير"
               >
                 <X className="h-5 w-5" />
@@ -405,16 +405,16 @@ export function QuotesTableDrawer({
             {/* Drawer Body */}
             <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
               {/* Metadata Summary */}
-              <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-muted/40 p-4 text-xs sm:grid-cols-2">
                 <div>
-                  <span className="text-slate-500">معرف عرض السعر</span>
-                  <p className="mt-0.5 font-mono text-slate-800">
+                  <span className="text-muted-foreground">معرف عرض السعر</span>
+                  <p className="mt-0.5 font-mono text-foreground">
                     {selectedReport.quote_id || "غير متوفر"}
                   </p>
                 </div>
                 <div>
-                  <span className="text-slate-500">العملة المعتمدة</span>
-                  <p className="mt-0.5 font-medium text-slate-800">
+                  <span className="text-muted-foreground">العملة المعتمدة</span>
+                  <p className="mt-0.5 font-medium text-foreground">
                     ريال سعودي (SAR)
                   </p>
                 </div>
@@ -423,8 +423,8 @@ export function QuotesTableDrawer({
               {/* 1. Math Verification */}
               <section className="space-y-2.5">
                 <div className="flex items-center gap-2">
-                  <Calculator className="h-4 w-4 text-red-600" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <Calculator className="h-4 w-4 text-danger" />
+                  <h3 className="text-sm font-bold text-foreground">
                     التحقق الحسابي والأخطاء المؤكدة
                   </h3>
                 </div>
@@ -434,16 +434,16 @@ export function QuotesTableDrawer({
               {/* 2. 15% VAT Check (stored data only — never recalculated) */}
               <section className="space-y-2.5">
                 <div className="flex items-center gap-2">
-                  <Percent className="h-4 w-4 text-sky-600" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <Percent className="h-4 w-4 text-primary dark:text-accent" />
+                  <h3 className="text-sm font-bold text-foreground">
                     فحص ضريبة القيمة المضافة (15%)
                   </h3>
                 </div>
                 {vatFindings ? (
                   <StoredJsonBlock value={vatFindings} />
                 ) : (
-                  <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-3 text-sm text-slate-500">
-                    <Info className="h-4 w-4 shrink-0 text-slate-400" />
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-3 text-sm text-muted-foreground">
+                    <Info className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <span>غير متوفر ضمن البيانات المخزنة لهذا التقرير.</span>
                   </div>
                 )}
@@ -452,8 +452,8 @@ export function QuotesTableDrawer({
               {/* 3. Technical Flags / Conflicts */}
               <section className="space-y-2.5">
                 <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-600" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <AlertTriangle className="h-4 w-4 text-warning" />
+                  <h3 className="text-sm font-bold text-foreground">
                     التعارضات والملاحظات الفنية للمراجعة
                   </h3>
                 </div>
@@ -463,8 +463,8 @@ export function QuotesTableDrawer({
               {/* 4. Improvement Notes */}
               <section className="space-y-2.5">
                 <div className="flex items-center gap-2">
-                  <Lightbulb className="h-4 w-4 text-emerald-600" />
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <Lightbulb className="h-4 w-4 text-success" />
+                  <h3 className="text-sm font-bold text-foreground">
                     ملاحظات وتوصيات التحسين
                   </h3>
                 </div>
@@ -473,11 +473,11 @@ export function QuotesTableDrawer({
             </div>
 
             {/* Drawer Footer */}
-            <div className="flex justify-end border-t border-slate-200 px-6 py-4">
+            <div className="flex justify-end border-t border-border px-6 py-4">
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
-                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
               >
                 إغلاق
               </button>

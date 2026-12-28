@@ -16,7 +16,7 @@ export default async function UsersAdminPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             إدارة المستخدمين والصلاحيات
           </h1>
         </div>

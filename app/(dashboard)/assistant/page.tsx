@@ -11,10 +11,10 @@ export default async function AssistantPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           المساعد الذكي
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-muted-foreground">
           استعلام فوري عن حالة يوميات الموقع، العمالة، والمعوقات الميدانية ضمن
           نطاق صلاحياتك.
         </p>

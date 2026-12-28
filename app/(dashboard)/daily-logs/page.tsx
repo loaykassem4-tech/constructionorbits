@@ -94,10 +94,10 @@ export default async function DailyLogsPage({
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             يوميات الموقع
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             {canCreateOwn
               ? "إنشاء وتقديم تقارير العمل اليومية والعمالة للموقع ومتابعة حالة اعتمادها."
               : canApprove
@@ -122,7 +122,7 @@ export default async function DailyLogsPage({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-border pb-3">
         {tabs.map((tab) => {
           const isActive = activeStatus === tab.key;
           const href =
@@ -133,18 +133,18 @@ export default async function DailyLogsPage({
             <Link
               key={tab.key}
               href={href}
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 isActive
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "bg-card text-muted-foreground ring-1 ring-inset ring-border hover:bg-muted hover:text-foreground"
               }`}
             >
               <span>{tab.label}</span>
               <span
-                className={`rounded-full px-2 py-0.5 text-xs ${
+                className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
                   isActive
-                    ? "bg-white/15 text-white"
-                    : "bg-slate-100 text-slate-700"
+                    ? "bg-white/20 text-primary-foreground"
+                    : "bg-muted text-foreground"
                 }`}
               >
                 {tab.count}

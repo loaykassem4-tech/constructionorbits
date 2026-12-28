@@ -139,10 +139,10 @@ export function UsersManagementClient({
     <div className="space-y-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             إدارة المستخدمين والصلاحيات
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             دعوة أعضاء الفريق وتحديد الأدوار الوظيفية وتفعيل أو إيقاف الحسابات مع
             تسجيل كافة التغييرات في سجل التدقيق.
           </p>
@@ -154,7 +154,7 @@ export function UsersManagementClient({
             setInviteError(null);
             setInviteOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-slate-800"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover"
         >
           <UserPlus className="h-4 w-4" />
           <span>دعوة مستخدم جديد</span>
@@ -166,15 +166,15 @@ export function UsersManagementClient({
           role={feedback.type === "error" ? "alert" : "status"}
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             feedback.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-red-200 bg-red-50 text-red-900"
+              ? "border-emerald-300/70 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+              : "border-red-300/70 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
           }`}
         >
           <div className="flex items-center gap-2.5">
             {feedback.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
             ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-danger" />
             )}
             <span className="font-medium">{feedback.message}</span>
           </div>
@@ -189,11 +189,11 @@ export function UsersManagementClient({
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-right text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
+              <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                 <th className="px-4 py-3.5">الاسم والبريد الإلكتروني</th>
                 <th className="whitespace-nowrap px-4 py-3.5">الدور الوظيفي</th>
                 <th className="whitespace-nowrap px-4 py-3.5">الحالة</th>
@@ -201,7 +201,7 @@ export function UsersManagementClient({
                 <th className="whitespace-nowrap px-4 py-3.5">الإجراءات</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {users.map((u) => {
                 const isSelf = u.id === currentAdminId;
                 const isBusy = busyUserId === u.id;
@@ -211,22 +211,22 @@ export function UsersManagementClient({
                 return (
                   <tr
                     key={u.id}
-                    className="align-middle transition-colors hover:bg-slate-50/60"
+                    className="align-middle transition-colors hover:bg-muted/40"
                   >
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-2">
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-foreground">
                           {u.full_name}
                         </p>
                         {isSelf ? (
-                          <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-inset ring-sky-200">
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary ring-1 ring-inset ring-primary/25 dark:bg-accent/15 dark:text-accent dark:ring-accent/30">
                             أنت
                           </span>
                         ) : null}
                       </div>
                       <p
                         dir="ltr"
-                        className="mt-0.5 text-right text-xs text-slate-500"
+                        className="mt-0.5 text-right text-xs text-muted-foreground"
                       >
                         {u.email || "—"}
                       </p>
@@ -242,7 +242,7 @@ export function UsersManagementClient({
                             void handleRoleChange(u.id, e.target.value);
                           }
                         }}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+                        className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {!u.role ? (
                           <option value="">اختر دوراً...</option>
@@ -254,7 +254,7 @@ export function UsersManagementClient({
                         ))}
                       </select>
                       {isLastActiveAdmin ? (
-                        <p className="mt-1 text-[11px] text-amber-700">
+                        <p className="mt-1 text-[11px] text-warning">
                           آخر مدير نظام نشط
                         </p>
                       ) : null}
@@ -262,19 +262,19 @@ export function UsersManagementClient({
 
                     <td className="whitespace-nowrap px-4 py-4">
                       {u.is_active ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                           نشط
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-inset ring-red-200">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30">
                           <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
                           موقوف
                         </span>
                       )}
                     </td>
 
-                    <td className="whitespace-nowrap px-4 py-4 text-xs text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">
                       {formatRiyadhDateTime(u.last_sign_in_at, "لم يسجل الدخول بعد")}
                     </td>
 
@@ -291,7 +291,7 @@ export function UsersManagementClient({
                                 ? "لا يمكن إيقاف آخر مدير نظام نشط"
                                 : "إيقاف الحساب"
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-300/70 bg-card px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-500/30 dark:hover:bg-red-500/10"
                         >
                           {isBusy ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -339,16 +339,16 @@ export function UsersManagementClient({
             }}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
               <div>
                 <h2
                   id="invite-user-modal-title"
-                  className="text-base font-bold text-slate-900"
+                  className="text-base font-bold text-foreground"
                 >
                   دعوة مستخدم جديد
                 </h2>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   سيتم إرسال رابط دعوة لتعيين كلمة المرور وتفعيل الحساب.
                 </p>
               </div>
@@ -356,7 +356,7 @@ export function UsersManagementClient({
                 type="button"
                 disabled={inviteSubmitting}
                 onClick={() => setInviteOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 aria-label="إغلاق"
               >
                 <X className="h-4 w-4" />
@@ -367,9 +367,9 @@ export function UsersManagementClient({
               {inviteError ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+                  className="flex items-start gap-2 rounded-xl border border-red-300/70 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                   <span>{inviteError}</span>
                 </div>
               ) : null}
@@ -377,9 +377,9 @@ export function UsersManagementClient({
               <div>
                 <label
                   htmlFor="invite-full-name"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  className="mb-1.5 block text-xs font-semibold text-foreground"
                 >
-                  الاسم الكامل <span className="text-red-600">*</span>
+                  الاسم الكامل <span className="text-danger">*</span>
                 </label>
                 <input
                   id="invite-full-name"
@@ -389,16 +389,16 @@ export function UsersManagementClient({
                   value={inviteFullName}
                   onChange={(e) => setInviteFullName(e.target.value)}
                   placeholder="مثال: م. عبدالله الغامدي"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-foreground focus:border-accent focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="invite-email"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  className="mb-1.5 block text-xs font-semibold text-foreground"
                 >
-                  البريد الإلكتروني <span className="text-red-600">*</span>
+                  البريد الإلكتروني <span className="text-danger">*</span>
                 </label>
                 <input
                   id="invite-email"
@@ -409,23 +409,23 @@ export function UsersManagementClient({
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="engineer@company.sa"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-left text-sm text-foreground focus:border-accent focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="invite-role"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  className="mb-1.5 block text-xs font-semibold text-foreground"
                 >
-                  الدور الوظيفي <span className="text-red-600">*</span>
+                  الدور الوظيفي <span className="text-danger">*</span>
                 </label>
                 <select
                   id="invite-role"
                   value={inviteRole}
                   disabled={inviteSubmitting}
                   onChange={(e) => setInviteRole(e.target.value as UserRole)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm font-medium text-foreground focus:border-accent focus:outline-none"
                 >
                   {USER_ROLES.map((roleKey) => (
                     <option key={roleKey} value={roleKey}>
@@ -438,7 +438,7 @@ export function UsersManagementClient({
               <div>
                 <label
                   htmlFor="invite-phone"
-                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                  className="mb-1.5 block text-xs font-semibold text-foreground"
                 >
                   رقم الجوال (اختياري)
                 </label>
@@ -450,23 +450,23 @@ export function UsersManagementClient({
                   value={invitePhone}
                   onChange={(e) => setInvitePhone(e.target.value)}
                   placeholder="+9665XXXXXXXX"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-left text-sm text-foreground focus:border-accent focus:outline-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
                 <button
                   type="button"
                   disabled={inviteSubmitting}
                   onClick={() => setInviteOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
                   disabled={inviteSubmitting}
-                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
                 >
                   {inviteSubmitting ? (
                     <>

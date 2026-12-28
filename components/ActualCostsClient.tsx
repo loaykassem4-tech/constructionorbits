@@ -169,8 +169,8 @@ export function ActualCostsClient({
           role={notice.tone === "error" ? "alert" : "status"}
           className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${
             notice.tone === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-800"
+              ? "border-emerald-300/70 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+              : "border-red-300/70 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
           }`}
         >
           {notice.tone === "success" ? (
@@ -185,22 +185,22 @@ export function ActualCostsClient({
       {hasLoadError ? (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-xl border border-red-300/70 bg-red-50 px-4 py-3.5 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
             <div>
               <p className="font-semibold">
                 تعذّر تحميل بنود جدول الكميات (BOQ)
               </p>
-              <p className="mt-0.5 text-xs text-red-800">{boqLoadError}</p>
+              <p className="mt-0.5 text-xs opacity-90">{boqLoadError}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleRetryLoad}
             disabled={isRetrying}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-300 bg-white px-3.5 py-2 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-300/70 bg-card px-3.5 py-2 text-xs font-semibold text-danger transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-500/30 dark:hover:bg-red-500/15"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isRetrying ? "animate-spin" : ""}`}
@@ -213,14 +213,14 @@ export function ActualCostsClient({
       {!canWrite ? (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-700"
+          className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/60 px-4 py-3.5 text-sm text-foreground"
         >
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
           <div>
-            <p className="font-semibold text-slate-900">
+            <p className="font-semibold text-foreground">
               صلاحية العرض فقط للتكاليف الفعلية
             </p>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               دورك الحالي لا يملك صلاحية تسجيل تكلفة فعلية جديدة. هذه الصلاحية
               متاحة فقط لأدوار الإدارة ومدير المشروع والمالية.
             </p>
@@ -229,16 +229,16 @@ export function ActualCostsClient({
       ) : isMissingBoq ? (
         <div
           role="status"
-          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3.5 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
             <div>
               <p className="font-semibold">
                 لا يمكن تسجيل تكلفة فعلية قبل استيراد جدول الكميات (BOQ) لهذا
                 المشروع
               </p>
-              <p className="mt-0.5 text-xs text-amber-900">
+              <p className="mt-0.5 text-xs opacity-90">
                 {canImportBoq
                   ? "يتطلب تسجيل أي تكلفة فعلية ربطها ببند من أحدث إصدار لجدول الكميات."
                   : "يتطلب تسجيل التكلفة الفعلية وجود بنود في جدول الكميات؛ يرجى التنسيق مع مدير المشروع أو المكتب الفني لاستيراد جدول الكميات أولاً."}
@@ -259,10 +259,10 @@ export function ActualCostsClient({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold text-foreground">
             سجل التكاليف الفعلية ({totalCount})
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             مرئي فقط لأدوار الإدارة ومدير المشروع والمكتب الفني والمالية. يحمي
             مفتاح عدم التكرار (idempotency key) من الإدخال المزدوج.
           </p>
@@ -275,13 +275,13 @@ export function ActualCostsClient({
               onClick={openModal}
               disabled={isPending || !canOpenModal}
               aria-disabled={isPending || !canOpenModal}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-xs hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
               <span>تسجيل تكلفة فعلية</span>
             </button>
             {isMissingBoq ? (
-              <p className="text-xs font-medium text-amber-800">
+              <p className="text-xs font-medium text-warning">
                 لا يمكن تسجيل تكلفة فعلية قبل استيراد جدول الكميات (BOQ) لهذا
                 المشروع
                 {canImportBoq ? (
@@ -289,7 +289,7 @@ export function ActualCostsClient({
                     {" — "}
                     <Link
                       href={`/projects/${projectId}/import-boq`}
-                      className="underline hover:text-amber-950"
+                      className="underline hover:opacity-80"
                     >
                       استيراد الآن
                     </Link>
@@ -297,15 +297,15 @@ export function ActualCostsClient({
                 ) : null}
               </p>
             ) : hasLoadError ? (
-              <p className="text-xs font-medium text-red-700">
+              <p className="text-xs font-medium text-danger">
                 تعذّر تحميل بنود جدول الكميات؛ أعد المحاولة بالأعلى لتفعيل
                 التسجيل.
               </p>
             ) : null}
           </div>
         ) : (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
-            <Lock className="h-3.5 w-3.5 text-slate-400" />
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-border bg-muted/60 px-3 py-2 text-xs font-medium text-muted-foreground">
+            <Lock className="h-3.5 w-3.5" />
             <span>للعرض فقط — بدون صلاحية تسجيل</span>
           </span>
         )}
@@ -326,11 +326,11 @@ export function ActualCostsClient({
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px] border-collapse text-right text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
+                <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                   <th className="whitespace-nowrap px-4 py-3.5">التاريخ</th>
                   <th className="whitespace-nowrap px-4 py-3.5">بند BOQ</th>
                   <th className="whitespace-nowrap px-4 py-3.5">التصنيف</th>
@@ -340,39 +340,39 @@ export function ActualCostsClient({
                   <th className="whitespace-nowrap px-4 py-3.5">المرفقات</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {actualCosts.map((cost) => {
                   const boq = boqById.get(cost.boq_item_id);
                   return (
                     <tr
                       key={cost.id}
-                      className="align-middle hover:bg-slate-50/60"
+                      className="align-middle hover:bg-muted/40"
                     >
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
                         {formatRiyadhDate(cost.cost_date)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs font-semibold text-slate-900">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs font-semibold text-foreground">
                         {boq ? `${boq.item_code}` : "—"}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-700">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-foreground">
                         {CATEGORY_LABELS.get(cost.category) ?? cost.category}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-700">
+                      <td className="px-4 py-3.5 text-xs text-foreground">
                         {cost.description || "—"}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-600">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
                         {cost.reference_no || "—"}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-slate-900">
+                      <td className="whitespace-nowrap px-4 py-3.5 font-bold tabular-nums text-foreground">
                         {formatSAR(cost.amount)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <button
                           type="button"
                           onClick={() => setAttachmentsCost(cost)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
                         >
-                          <Paperclip className="h-3.5 w-3.5 text-sky-700" />
+                          <Paperclip className="h-3.5 w-3.5 text-primary dark:text-accent" />
                           <span>المرفقات</span>
                         </button>
                       </td>
@@ -387,26 +387,26 @@ export function ActualCostsClient({
 
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="actual-cost-modal-title"
         >
           <form
             onSubmit={handleSubmit}
-            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl"
+            className="w-full max-w-lg rounded-2xl border border-border bg-card shadow-xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <h3
                 id="actual-cost-modal-title"
-                className="text-base font-bold text-slate-900"
+                className="text-base font-bold text-foreground"
               >
                 تسجيل تكلفة فعلية جديدة
               </h3>
               <button
                 type="button"
                 onClick={() => !isPending && setOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 aria-label="إغلاق"
               >
                 <X className="h-5 w-5" />
@@ -417,7 +417,7 @@ export function ActualCostsClient({
               {formError ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
+                  className="flex items-start gap-2 rounded-xl border border-red-300/70 bg-red-50 px-3.5 py-2.5 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{formError}</span>
@@ -425,7 +425,7 @@ export function ActualCostsClient({
               ) : null}
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-foreground">
                   بند جدول الكميات (BOQ) *
                 </label>
                 <select
@@ -433,7 +433,7 @@ export function ActualCostsClient({
                   value={boqItemId}
                   onChange={(e) => setBoqItemId(e.target.value)}
                   disabled={isPending}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
                 >
                   {boqItems.map((b) => (
                     <option key={b.boq_item_id} value={b.boq_item_id}>
@@ -445,7 +445,7 @@ export function ActualCostsClient({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-foreground">
                     التاريخ *
                   </label>
                   <input
@@ -454,11 +454,11 @@ export function ActualCostsClient({
                     value={costDate}
                     onChange={(e) => setCostDate(e.target.value)}
                     disabled={isPending}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-foreground">
                     التصنيف *
                   </label>
                   <select
@@ -467,7 +467,7 @@ export function ActualCostsClient({
                       setCategory(e.target.value as CostCategory)
                     }
                     disabled={isPending}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
                   >
                     {CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -480,7 +480,7 @@ export function ActualCostsClient({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-foreground">
                     المبلغ (ر.س) *
                   </label>
                   <input
@@ -491,11 +491,11 @@ export function ActualCostsClient({
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="مثال: 12500.50"
                     disabled={isPending}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums text-slate-900"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm tabular-nums text-foreground"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-foreground">
                     الرقم المرجعي (اختياري)
                   </label>
                   <input
@@ -505,13 +505,13 @@ export function ActualCostsClient({
                     onChange={(e) => setReferenceNo(e.target.value)}
                     placeholder="INV-2026-001"
                     disabled={isPending}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-foreground">
                   الوصف (اختياري)
                 </label>
                 <textarea
@@ -520,18 +520,18 @@ export function ActualCostsClient({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   disabled={isPending}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
                 />
               </div>
 
-              <div className="flex flex-wrap gap-5 pt-1 text-xs font-medium text-slate-700">
+              <div className="flex flex-wrap gap-5 pt-1 text-xs font-medium text-foreground">
                 <label className="inline-flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={isAccrued}
                     onChange={(e) => setIsAccrued(e.target.checked)}
                     disabled={isPending}
-                    className="h-4 w-4 rounded border-slate-300 text-sky-700"
+                    className="h-4 w-4 rounded border-border text-primary"
                   />
                   <span>مستحقة (Accrued)</span>
                 </label>
@@ -541,26 +541,26 @@ export function ActualCostsClient({
                     checked={isInstalled}
                     onChange={(e) => setIsInstalled(e.target.checked)}
                     disabled={isPending}
-                    className="h-4 w-4 rounded border-slate-300 text-sky-700"
+                    className="h-4 w-4 rounded border-border text-primary"
                   />
                   <span>مركّبة / منفذة (Installed)</span>
                 </label>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 px-5 py-3.5">
+            <div className="flex items-center justify-end gap-2.5 border-t border-border px-5 py-3.5">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 disabled={isPending}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
                 disabled={isPending}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -577,19 +577,19 @@ export function ActualCostsClient({
           role="dialog"
           aria-modal="true"
           aria-label="فواتير ومرفقات التكلفة الفعلية"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[1px]"
           onClick={() => setAttachmentsCost(null)}
         >
           <div
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-slate-900">
+                <p className="truncate text-sm font-bold text-foreground">
                   مرفقات التكلفة — {formatSAR(attachmentsCost.amount)}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   {formatRiyadhDate(attachmentsCost.cost_date)}
                   {attachmentsCost.reference_no
                     ? ` • مرجع: ${attachmentsCost.reference_no}`
@@ -600,7 +600,7 @@ export function ActualCostsClient({
                 type="button"
                 onClick={() => setAttachmentsCost(null)}
                 aria-label="إغلاق"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-5 w-5" />
               </button>

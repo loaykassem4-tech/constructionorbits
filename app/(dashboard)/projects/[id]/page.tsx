@@ -76,7 +76,7 @@ export default async function ProjectDetailPage({
       <div className="space-y-6">
         <Link
           href="/projects"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
         >
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى المشاريع والرقابة</span>
@@ -179,70 +179,70 @@ export default async function ProjectDetailPage({
       <div>
         <Link
           href="/projects"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
         >
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى المشاريع والرقابة</span>
         </Link>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 {project.name}
               </h1>
               <ProjectStatusBadge status={project.status} />
             </div>
-            <p className="mt-1 text-sm font-medium text-slate-500">
+            <p className="mt-1 text-sm font-medium text-muted-foreground">
               كود المشروع: {project.project_code}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/projects/${project.id}/change-orders`}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
             >
-              <FileDiff className="h-4 w-4 text-sky-700" />
+              <FileDiff className="h-4 w-4 text-primary dark:text-accent" />
               <span>أوامر التغيير</span>
             </Link>
             {canReadCosting ? (
               <Link
                 href={`/projects/${project.id}/ipcs`}
-                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
               >
-                <ReceiptText className="h-4 w-4 text-emerald-700" />
+                <ReceiptText className="h-4 w-4 text-success" />
                 <span>المستخلصات</span>
               </Link>
             ) : null}
             <Link
               href={`/projects/${project.id}/activities`}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
             >
-              <CalendarClock className="h-4 w-4 text-indigo-700" />
+              <CalendarClock className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               <span>الأنشطة</span>
             </Link>
             <Link
               href={`/projects/${project.id}/procurement`}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
             >
-              <Package className="h-4 w-4 text-amber-700" />
+              <Package className="h-4 w-4 text-warning" />
               <span>المشتريات</span>
             </Link>
             {canReadCosting ? (
               <Link
                 href={`/projects/${project.id}/actual-costs`}
-                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50"
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
               >
-                <Wallet className="h-4 w-4 text-teal-700" />
+                <Wallet className="h-4 w-4 text-teal-600 dark:text-teal-400" />
                 <span>التكاليف الفعلية</span>
               </Link>
             ) : null}
             {canImportBoq ? (
               <Link
                 href={`/projects/${project.id}/import-boq`}
-                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-sky-800"
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover"
               >
                 <FileSpreadsheet className="h-4 w-4" />
                 <span>استيراد جدول الكميات (BOQ)</span>
@@ -251,28 +251,28 @@ export default async function ProjectDetailPage({
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="h-4 w-4 text-slate-400" />
+            <MapPin className="h-4 w-4 text-muted-foreground" />
             <span>الموقع: {project.location || "—"}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Calendar className="h-4 w-4 text-slate-400" />
+            <Calendar className="h-4 w-4 text-muted-foreground" />
             <span>
               تاريخ البداية الأساسي:{" "}
               {formatRiyadhDate(project.baseline_start_date, "—")}
             </span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Calendar className="h-4 w-4 text-slate-400" />
+            <Calendar className="h-4 w-4 text-muted-foreground" />
             <span>
               تاريخ النهاية الأساسي:{" "}
               {formatRiyadhDate(project.baseline_end_date, "—")}
             </span>
           </span>
           {canReadCosting ? (
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-              <Banknote className="h-4 w-4 text-emerald-600" />
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <Banknote className="h-4 w-4 text-success" />
               <span>
                 الدفعة المقدمة:{" "}
                 <span className="tabular-nums">
@@ -287,21 +287,21 @@ export default async function ProjectDetailPage({
       </div>
 
       <section aria-label="مؤشرات القيمة المكتسبة">
-        <h2 className="mb-3 text-base font-bold text-slate-900">
+        <h2 className="mb-3 text-base font-bold text-foreground">
           مؤشرات الأداء والقيمة المكتسبة (EVM)
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {currencyKpis.slice(0, 6).map((kpi) => (
             <div
               key={kpi.label}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+              className="rounded-2xl border border-border bg-card p-4 shadow-xs"
             >
-              <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
+              <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
               <p
                 className={`mt-2 tracking-tight tabular-nums ${
                   kpi.isMuted
-                    ? "text-sm font-semibold text-slate-500"
-                    : "text-lg font-bold text-slate-900"
+                    ? "text-sm font-semibold text-muted-foreground"
+                    : "text-lg font-bold text-foreground"
                 }`}
               >
                 {kpi.value}
@@ -309,8 +309,8 @@ export default async function ProjectDetailPage({
             </div>
           ))}
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <p className="text-xs font-medium text-slate-500">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">
               مؤشر أداء التكلفة (CPI)
             </p>
             <div className="mt-2.5">
@@ -318,8 +318,8 @@ export default async function ProjectDetailPage({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <p className="text-xs font-medium text-slate-500">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+            <p className="text-xs font-medium text-muted-foreground">
               مؤشر أداء الجدول (SPI)
             </p>
             <div className="mt-2.5">
@@ -330,16 +330,16 @@ export default async function ProjectDetailPage({
           {currencyKpis.slice(6).map((kpi) => (
             <div
               key={kpi.label}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+              className="rounded-2xl border border-border bg-card p-4 shadow-xs"
             >
-              <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
+              <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
               <p
                 className={`mt-2 tracking-tight tabular-nums ${
                   kpi.isMuted
-                    ? "text-sm font-semibold text-slate-500"
+                    ? "text-sm font-semibold text-muted-foreground"
                     : kpi.isNegative
-                      ? "text-lg font-bold text-red-600"
-                      : "text-lg font-bold text-slate-900"
+                      ? "text-lg font-bold text-danger"
+                      : "text-lg font-bold text-foreground"
                 }`}
               >
                 {kpi.value}
@@ -363,23 +363,23 @@ export default async function ProjectDetailPage({
       <section className="space-y-3" aria-label="رقابة جدول الكميات">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-foreground">
               جدول رقابة الكميات (BOQ Control)
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               مقارنة الكميات المنفذة ومعتمد الاستشاري والمفوتر ونسبة الإنجاز لكل
               بند.
             </p>
           </div>
 
           {boqItems.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-xs border border-amber-300 bg-amber-100" />
+                <span className="h-3 w-3 rounded-xs border border-amber-300 bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/20" />
                 <span>بانتظار اعتماد الاستشاري</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-xs border border-sky-300 bg-sky-100" />
+                <span className="h-3 w-3 rounded-xs border border-sky-300 bg-sky-100 dark:border-sky-500/40 dark:bg-sky-500/20" />
                 <span>بانتظار الفوترة</span>
               </span>
             </div>
@@ -393,11 +393,11 @@ export default async function ProjectDetailPage({
             description="لم يتم تسجيل بنود BOQ لهذا المشروع حتى الآن."
           />
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1120px] border-collapse text-right text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
+                  <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
                     <th className="whitespace-nowrap px-3.5 py-3.5">
                       كود البند
                     </th>
@@ -419,7 +419,7 @@ export default async function ProjectDetailPage({
                     <th className="whitespace-nowrap px-3.5 py-3.5">AC</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {boqItems.map((item) => {
                     const awaitingConsultant =
                       item.total_executed_qty !== null &&
@@ -434,10 +434,10 @@ export default async function ProjectDetailPage({
                         item.total_billed_qty;
 
                     const rowHighlightClass = awaitingConsultant
-                      ? "bg-amber-50/70 hover:bg-amber-50"
+                      ? "bg-amber-50/70 hover:bg-amber-50 dark:bg-amber-500/10 dark:hover:bg-amber-500/15"
                       : awaitingBilling
-                        ? "bg-sky-50/70 hover:bg-sky-50"
-                        : "hover:bg-slate-50/60";
+                        ? "bg-sky-50/70 hover:bg-sky-50 dark:bg-sky-500/10 dark:hover:bg-sky-500/15"
+                        : "hover:bg-muted/40";
 
                     const clampedWidth =
                       item.progress_pct !== null
@@ -449,62 +449,62 @@ export default async function ProjectDetailPage({
                         key={item.boq_item_id}
                         className={`align-middle transition-colors ${rowHighlightClass}`}
                       >
-                        <td className="whitespace-nowrap px-3.5 py-3.5 font-semibold text-slate-900">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 font-semibold text-foreground">
                           {item.item_code}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-slate-700">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 text-xs font-medium text-foreground">
                           {getMepSpecialtyLabel(item.specialty)}
                         </td>
-                        <td className="px-3.5 py-3.5 text-slate-800">
+                        <td className="px-3.5 py-3.5 text-foreground">
                           {item.title}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-600">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 text-muted-foreground">
                           {item.unit || "—"}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-800 tabular-nums">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 text-foreground tabular-nums">
                           {formatNullableNumber(item.contract_qty)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 font-medium text-slate-900 tabular-nums">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 font-medium text-foreground tabular-nums">
                           {formatNullableNumber(item.total_executed_qty)}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-800 tabular-nums">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 text-foreground tabular-nums">
                           {formatNullableNumber(
                             item.total_consultant_approved_qty
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-800 tabular-nums">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 text-foreground tabular-nums">
                           {formatNullableNumber(item.total_billed_qty)}
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-3.5">
                           {item.progress_pct !== null ? (
                             <div className="flex min-w-[110px] items-center gap-2">
-                              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                              <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                                 <div
-                                  className="h-full rounded-full bg-sky-600 transition-all"
+                                  className="h-full rounded-full bg-primary transition-all dark:bg-accent"
                                   style={{ width: `${clampedWidth}%` }}
                                 />
                               </div>
-                              <span className="w-12 text-left text-xs font-semibold text-slate-700 tabular-nums">
+                              <span className="w-12 text-left text-xs font-semibold text-foreground tabular-nums">
                                 {formatPercent(item.progress_pct)}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-muted-foreground">—</span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-800 tabular-nums">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 text-foreground tabular-nums">
                           {hasEstablishedBudget(item.bac) ? (
                             formatSAR(item.earned_value_ev, "—")
                           ) : (
                             <span
-                              className="text-xs font-medium text-slate-500"
+                              className="text-xs font-medium text-muted-foreground"
                               title={NOT_BUDGETED_LABEL_AR}
                             >
                               {NOT_BUDGETED_SHORT_AR}
                             </span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3.5 text-slate-800 tabular-nums">
+                        <td className="whitespace-nowrap px-3.5 py-3.5 text-foreground tabular-nums">
                           {formatSAR(item.actual_cost_ac, "—")}
                         </td>
                       </tr>

@@ -33,7 +33,7 @@ export default async function ProjectIpcDetailPage({
       <div className="space-y-6">
         <Link
           href={`/projects/${id}/ipcs`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800 print:hidden"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent print:hidden"
         >
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى قائمة المستخلصات</span>
@@ -71,7 +71,7 @@ export default async function ProjectIpcDetailPage({
       <div className="print:hidden">
         <Link
           href={`/projects/${id}/ipcs`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
         >
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى قائمة المستخلصات</span>

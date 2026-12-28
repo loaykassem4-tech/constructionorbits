@@ -440,7 +440,7 @@ export function BoqImporterClient({
       <div>
         <Link
           href={`/projects/${context.project.id}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
         >
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى المشروع ({context.project.project_code})</span>
@@ -448,18 +448,18 @@ export function BoqImporterClient({
       </div>
 
       {/* Header Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200/70">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/25 dark:bg-accent/15 dark:text-accent dark:ring-accent/30">
                 <FileSpreadsheet className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-xl font-bold tracking-tight text-slate-900">
+                <h1 className="text-xl font-bold tracking-tight text-foreground">
                   استيراد جدول الكميات الذكي (Smart BOQ Importer)
                 </h1>
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-muted-foreground">
                   {context.project.name} — {context.project.project_code}
                 </p>
               </div>
@@ -467,7 +467,7 @@ export function BoqImporterClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
+            <span className="rounded-full bg-muted px-3 py-1 font-semibold text-foreground ring-1 ring-inset ring-border">
               {context.currentVersion === 0
                 ? "لا يوجد BOQ حالياً"
                 : `الإصدار الحالي: v${context.currentVersion} (${context.currentItemCount} بند)`}
@@ -476,21 +476,21 @@ export function BoqImporterClient({
         </div>
 
         {/* Mode Selection & Reference Lock Notice */}
-        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-border pt-5 sm:grid-cols-2">
           <button
             type="button"
             disabled={context.currentVersion > 0}
             onClick={() => setMode("initial")}
             className={`rounded-xl border p-4 text-right transition-all ${
               mode === "initial"
-                ? "border-sky-600 bg-sky-50/50 ring-1 ring-sky-600"
-                : "border-slate-200 bg-white hover:border-slate-300"
+                ? "border-primary bg-primary/10 ring-1 ring-primary dark:border-accent dark:bg-accent/10 dark:ring-accent"
+                : "border-border bg-card hover:bg-muted/50"
             } ${context.currentVersion > 0 ? "cursor-not-allowed opacity-55" : ""}`}
           >
-            <p className="text-sm font-bold text-slate-900">
+            <p className="text-sm font-bold text-foreground">
               استيراد أولي (الإصدار 1)
             </p>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-muted-foreground">
               يُستخدم للمشاريع التي لا تحتوي على جدول كميات مسجل بعد.
             </p>
           </button>
@@ -501,8 +501,8 @@ export function BoqImporterClient({
             onClick={() => setMode("new_version")}
             className={`rounded-xl border p-4 text-right transition-all ${
               mode === "new_version"
-                ? "border-sky-600 bg-sky-50/50 ring-1 ring-sky-600"
-                : "border-slate-200 bg-white hover:border-slate-300"
+                ? "border-primary bg-primary/10 ring-1 ring-primary dark:border-accent dark:bg-accent/10 dark:ring-accent"
+                : "border-border bg-card hover:bg-muted/50"
             } ${
               context.currentVersion === 0 || context.newVersionBlocked
                 ? "cursor-not-allowed opacity-55"
@@ -510,14 +510,14 @@ export function BoqImporterClient({
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-bold text-slate-900">
+              <p className="text-sm font-bold text-foreground">
                 إنشاء إصدار جديد (v{context.currentVersion + 1})
               </p>
               {context.newVersionBlocked ? (
-                <Lock className="h-4 w-4 text-amber-600" />
+                <Lock className="h-4 w-4 text-warning" />
               ) : null}
             </div>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-muted-foreground">
               يجب أن يحتوي الملف على جدول الكميات الكامل؛ تصبح النسخة الجديدة هي
               النسخة النشطة في التقارير واليوميات.
             </p>
@@ -525,13 +525,13 @@ export function BoqImporterClient({
         </div>
 
         {context.newVersionBlocked ? (
-          <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
             <div>
               <p className="font-bold">
                 إنشاء إصدار جديد موقوف لوجود سجلات مرتبطة بجدول الكميات الحالي
               </p>
-              <p className="mt-1 text-xs text-amber-800">
+              <p className="mt-1 text-xs opacity-90">
                 السجلات المرتبطة حالياً: أنشطة جدول زمني (
                 {context.referenceCounts.activities})، يوميات موقع (
                 {context.referenceCounts.dailyLogs})، تكاليف فعلية (
@@ -542,8 +542,8 @@ export function BoqImporterClient({
           </div>
         ) : null}
 
-        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-sky-200/80 bg-sky-50/60 p-3.5 text-xs text-sky-900">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-sky-300/60 bg-sky-50/70 p-3.5 text-xs text-sky-950 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary dark:text-accent" />
           <p>
             يتم استيراد البنود بتكلفة ميزانية مبدئية{" "}
             <strong className="font-bold">0 ر.س</strong> (
@@ -556,35 +556,35 @@ export function BoqImporterClient({
 
       {/* Success Banner */}
       {importSuccess ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-xs">
+        <div className="rounded-2xl border border-emerald-300/70 bg-emerald-50 p-5 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-success" />
             <div className="flex-1 space-y-2">
-              <h2 className="text-base font-bold text-emerald-950">
+              <h2 className="text-base font-bold text-emerald-950 dark:text-emerald-100">
                 تم استيراد جدول الكميات بنجاح (الإصدار v
                 {importSuccess.version_number})
               </h2>
-              <div className="grid grid-cols-2 gap-3 pt-1 text-xs text-emerald-900 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 pt-1 text-xs text-emerald-900 dark:text-emerald-200 sm:grid-cols-4">
                 <div>
-                  <span className="text-emerald-700">البنود المستوردة:</span>{" "}
+                  <span className="opacity-80">البنود المستوردة:</span>{" "}
                   <strong className="tabular-nums">
                     {importSuccess.inserted_count}
                   </strong>
                 </div>
                 <div>
-                  <span className="text-emerald-700">بنود صفرية:</span>{" "}
+                  <span className="opacity-80">بنود صفرية:</span>{" "}
                   <strong className="tabular-nums">
                     {importSuccess.zero_qty_count}
                   </strong>
                 </div>
                 <div>
-                  <span className="text-emerald-700">الصفوف المستبعدة:</span>{" "}
+                  <span className="opacity-80">الصفوف المستبعدة:</span>{" "}
                   <strong className="tabular-nums">
                     {importSuccess.excluded_count}
                   </strong>
                 </div>
                 <div>
-                  <span className="text-emerald-700">إجمالي العقد:</span>{" "}
+                  <span className="opacity-80">إجمالي العقد:</span>{" "}
                   <strong className="tabular-nums">
                     {formatSAR(importSuccess.total_contract_value)}
                   </strong>
@@ -605,28 +605,28 @@ export function BoqImporterClient({
 
       {/* File Uploader */}
       {!importSuccess ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
           <label
             htmlFor="boq-excel-input"
             className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
               isModeBlocked || isParsing || isPending
-                ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60"
-                : "border-slate-300 bg-slate-50/50 hover:border-sky-400 hover:bg-sky-50/30"
+                ? "cursor-not-allowed border-border bg-muted/50 opacity-60"
+                : "border-border bg-muted/30 hover:border-primary/60 hover:bg-primary/5 dark:hover:border-accent/60"
             }`}
           >
             {isParsing ? (
-              <Loader2 className="h-9 w-9 animate-spin text-sky-600" />
+              <Loader2 className="h-9 w-9 animate-spin text-primary dark:text-accent" />
             ) : (
-              <Upload className="h-9 w-9 text-sky-600" />
+              <Upload className="h-9 w-9 text-primary dark:text-accent" />
             )}
-            <p className="mt-3 text-sm font-bold text-slate-900">
+            <p className="mt-3 text-sm font-bold text-foreground">
               {isParsing
                 ? "جاري تحليل الملف واستخراج البنود..."
                 : filename
                   ? `الملف المختار: ${filename}`
                   : "اختر ملف جدول الكميات (Excel، CSV، PDF، DOCX، أو صورة)"}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               الصيغ المدعومة: .xlsx، .xls، .xlsm، .csv، .pdf، .docx، .png، .jpg،
               .jpeg، .webp. يتم تحليل ملفات Excel وCSV محلياً داخل المتصفح.
             </p>
@@ -646,7 +646,7 @@ export function BoqImporterClient({
               <button
                 type="button"
                 onClick={handleCancelParsing}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
               >
                 <X className="h-3.5 w-3.5" />
                 <span>إلغاء التحليل</span>
@@ -654,15 +654,15 @@ export function BoqImporterClient({
             </div>
           ) : null}
 
-          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <p>
               ملاحظة الخصوصية: عند رفع ملفات{" "}
-              <strong className="font-semibold text-slate-800">
+              <strong className="font-semibold text-foreground">
                 PDF أو DOCX أو الصور
               </strong>
               ، يتم إرسال محتوى الملف إلى خدمة{" "}
-              <strong className="font-semibold text-slate-800">
+              <strong className="font-semibold text-foreground">
                 Google (Gemini)
               </strong>{" "}
               لاستخراج البنود للمعاينة فقط، ولا يتم حفظ أي بند إلا بعد مراجعتك
@@ -671,15 +671,15 @@ export function BoqImporterClient({
           </div>
 
           {parseError ? (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
-              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-300/70 bg-red-50 p-3.5 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
               <span>{parseError}</span>
             </div>
           ) : null}
 
           {submitError ? (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
-              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-300/70 bg-red-50 p-3.5 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+              <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
               <span>{submitError}</span>
             </div>
           ) : null}
@@ -690,47 +690,47 @@ export function BoqImporterClient({
       {parseResult && !importSuccess ? (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-medium text-slate-500">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+              <p className="text-xs font-medium text-muted-foreground">
                 البنود الصالحة للاستيراد
               </p>
-              <p className="mt-1.5 text-xl font-bold text-slate-900 tabular-nums">
+              <p className="mt-1.5 text-xl font-bold text-foreground tabular-nums">
                 {summary.items.length}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-medium text-slate-500">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+              <p className="text-xs font-medium text-muted-foreground">
                 إجمالي قيمة العقد
               </p>
-              <p className="mt-1.5 text-base font-bold text-slate-900 tabular-nums">
+              <p className="mt-1.5 text-base font-bold text-foreground tabular-nums">
                 {formatSAR(summary.totalContractValue)}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-medium text-slate-500">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+              <p className="text-xs font-medium text-muted-foreground">
                 بنود بكمية صفر
               </p>
-              <p className="mt-1.5 text-xl font-bold text-amber-700 tabular-nums">
+              <p className="mt-1.5 text-xl font-bold text-warning tabular-nums">
                 {summary.zeroQtyCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-medium text-slate-500">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+              <p className="text-xs font-medium text-muted-foreground">
                 الصفوف المستبعدة
               </p>
-              <p className="mt-1.5 text-xl font-bold text-slate-700 tabular-nums">
+              <p className="mt-1.5 text-xl font-bold text-foreground tabular-nums">
                 {summary.excludedCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-medium text-slate-500">
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+              <p className="text-xs font-medium text-muted-foreground">
                 أخطاء تمنع الاستيراد
               </p>
               <p
                 className={`mt-1.5 text-xl font-bold tabular-nums ${
                   summary.blockingErrorCount > 0
-                    ? "text-red-600"
-                    : "text-emerald-700"
+                    ? "text-danger"
+                    : "text-success"
                 }`}
               >
                 {summary.blockingErrorCount}
@@ -739,24 +739,24 @@ export function BoqImporterClient({
           </div>
 
           {isAiExtracted ? (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 shadow-xs">
+            <div className="rounded-2xl border border-amber-300/80 bg-amber-50 p-4 text-sm text-amber-950 shadow-xs dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
               <div className="flex items-start gap-2.5">
-                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
                 <div className="space-y-2.5">
                   <p className="font-bold">
                     راجع البنود مع الملف الأصلي قبل الاعتماد
                   </p>
-                  <p className="text-xs text-amber-900">
+                  <p className="text-xs opacity-90">
                     تم استخراج هذه البيانات آلياً باستخدام الذكاء الاصطناعي، وقد
                     تحتوي على فروق في الأرقام أو الوحدات أو الأكواد. يمكنك تعديل
                     الحقول مباشرة داخل الجدول أدناه.
                   </p>
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-amber-950">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
                     <input
                       type="checkbox"
                       checked={aiReviewConfirmed}
                       onChange={(e) => setAiReviewConfirmed(e.target.checked)}
-                      className="h-4 w-4 rounded border-amber-400 text-sky-700"
+                      className="h-4 w-4 rounded border-amber-400 text-primary"
                     />
                     <span>
                       أقرّ بأنني راجعت جميع البنود والكميات والأسعار مع الملف
@@ -768,8 +768,8 @@ export function BoqImporterClient({
             </div>
           ) : null}
 
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+            <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
@@ -794,8 +794,8 @@ export function BoqImporterClient({
                     onClick={() => setFilter(key)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                       filter === key
-                        ? "bg-sky-700 text-white"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-foreground hover:bg-muted/80"
                     }`}
                   >
                     {label}
@@ -835,7 +835,7 @@ export function BoqImporterClient({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1160px] border-collapse text-right text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/80 font-semibold text-slate-600">
+                  <tr className="border-b border-border bg-muted/60 font-semibold text-muted-foreground">
                     <th className="px-3 py-3">تضمين</th>
                     <th className="px-3 py-3">المصدر / الصف</th>
                     <th className="min-w-[120px] px-3 py-3">كود البند</th>
@@ -848,7 +848,7 @@ export function BoqImporterClient({
                     <th className="px-3 py-3">الحالة</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {filteredRows.slice(0, 250).map((row) => {
                     const hasError =
                       !row.excludedByUser && row.errors.length > 0;
@@ -871,12 +871,12 @@ export function BoqImporterClient({
                         key={row.rowKey}
                         className={
                           row.excludedByUser
-                            ? "bg-slate-50/80 text-slate-400"
+                            ? "bg-muted/40 text-muted-foreground"
                             : hasError
-                              ? "bg-red-50/60"
+                              ? "bg-red-50/60 dark:bg-red-500/10"
                               : row.is_zero_qty
-                                ? "bg-amber-50/50"
-                                : "hover:bg-slate-50/60"
+                                ? "bg-amber-50/50 dark:bg-amber-500/10"
+                                : "hover:bg-muted/40"
                         }
                       >
                         <td className="px-3 py-2.5">
@@ -885,10 +885,10 @@ export function BoqImporterClient({
                             checked={!row.excludedByUser}
                             onChange={() => toggleRowExcluded(row.rowKey)}
                             aria-label={`تضمين البند ${row.item_code || row.rowNumber}`}
-                            className="h-4 w-4 rounded border-slate-300 text-sky-700"
+                            className="h-4 w-4 rounded border-border text-primary"
                           />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-slate-500 tabular-nums">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground tabular-nums">
                           {row.sheetName} #{row.rowNumber}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5">
@@ -905,15 +905,15 @@ export function BoqImporterClient({
                               )
                             }
                             placeholder="مفقود"
-                            className="w-28 rounded-lg border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-900 focus:border-sky-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                            className="w-28 rounded-lg border border-border bg-background px-2 py-1 font-semibold text-foreground focus:border-accent focus:outline-none disabled:opacity-50"
                           />
                         </td>
                         <td className="px-3 py-2.5">
-                          <p className="font-medium text-slate-900">
+                          <p className="font-medium text-foreground">
                             {row.title || "—"}
                           </p>
                           {row.description !== row.title ? (
-                            <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">
                               {row.description}
                             </p>
                           ) : null}
@@ -932,7 +932,7 @@ export function BoqImporterClient({
                               )
                             }
                             placeholder="مفقود"
-                            className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-800 focus:border-sky-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                            className="w-20 rounded-lg border border-border bg-background px-2 py-1 text-foreground focus:border-accent focus:outline-none disabled:opacity-50"
                           />
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
@@ -951,10 +951,10 @@ export function BoqImporterClient({
                                 )
                               }
                               placeholder="—"
-                              className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900 tabular-nums focus:border-sky-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                              className="w-24 rounded-lg border border-border bg-background px-2 py-1 text-foreground tabular-nums focus:border-accent focus:outline-none disabled:opacity-50"
                             />
                             {row.is_zero_qty ? (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
                                 صفري
                               </span>
                             ) : null}
@@ -975,10 +975,10 @@ export function BoqImporterClient({
                               )
                             }
                             placeholder="—"
-                            className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900 tabular-nums focus:border-sky-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                            className="w-24 rounded-lg border border-border bg-background px-2 py-1 text-foreground tabular-nums focus:border-accent focus:outline-none disabled:opacity-50"
                           />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-medium tabular-nums">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-medium text-foreground tabular-nums">
                           {formatSAR(row.computedTotal, "—")}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5">
@@ -991,7 +991,7 @@ export function BoqImporterClient({
                                 e.target.value as BoqDiscipline
                               )
                             }
-                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800"
+                            className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground"
                           >
                             {BOQ_DISCIPLINES.map((disc) => (
                               <option key={disc} value={disc}>
@@ -1006,17 +1006,17 @@ export function BoqImporterClient({
                         </td>
                         <td className="px-3 py-2.5">
                           {row.excludedByUser ? (
-                            <span className="text-slate-500">مستبعد يدوياً</span>
+                            <span className="text-muted-foreground">مستبعد يدوياً</span>
                           ) : row.errors.length > 0 ? (
-                            <span className="font-semibold text-red-700">
+                            <span className="font-semibold text-danger">
                               {row.errors.join(" • ")}
                             </span>
                           ) : row.warnings.length > 0 ? (
-                            <span className="text-amber-700">
+                            <span className="text-warning">
                               {row.warnings.join(" • ")}
                             </span>
                           ) : (
-                            <span className="font-medium text-emerald-700">
+                            <span className="font-medium text-success">
                               صالح
                             </span>
                           )}
@@ -1029,7 +1029,7 @@ export function BoqImporterClient({
             </div>
 
             {filteredRows.length > 250 ? (
-              <div className="border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
+              <div className="border-t border-border bg-muted/50 px-4 py-2.5 text-xs text-muted-foreground">
                 يتم عرض أول 250 صفاً من أصل {filteredRows.length} صف. سيتم
                 استيراد جميع البنود الصالحة عند التأكيد.
               </div>

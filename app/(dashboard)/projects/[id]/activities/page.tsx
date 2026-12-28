@@ -46,24 +46,24 @@ export default async function ProjectActivitiesPage({
       <div>
         <Link
           href={`/projects/${id}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 hover:text-sky-800"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline dark:text-accent"
         >
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى تفاصيل المشروع</span>
         </Link>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             الأنشطة والجدول الزمني (Activities)
           </h1>
           {project ? <ProjectStatusBadge status={project.status} /> : null}
         </div>
         {project ? (
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             المشروع:{" "}
-            <span className="font-semibold text-slate-700">{project.name}</span>{" "}
+            <span className="font-semibold text-foreground">{project.name}</span>{" "}
             ({project.project_code})
           </p>
         ) : null}
