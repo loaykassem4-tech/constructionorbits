@@ -264,6 +264,8 @@ export interface ParsedBoqRow {
   section_code: string | null;
   approved_manufacturers: string | null;
   computedTotal: number | null;
+  source_total?: number | null;
+  source_page?: string | null;
   errors: string[];
   warnings: string[];
   excludedByUser: boolean;
@@ -421,20 +423,158 @@ function cellToString(value: unknown): string {
   return String(value).trim();
 }
 
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+const TOTAL_MISMATCH_PREFIX = "الإجمالي المسجل في الملف";
+const ZERO_QTY_WARNING = "بند بكمية صفر (سيُحفظ مع تفعيل is_zero_qty)";
+const DUP_CODE_PREFIX = "كود البند مكرر داخل الملف";
+
+function evaluateTotalMismatchWarning(
+  qtyVal: number | null,
+  priceVal: number | null,
+  sourceTotal: number | null | undefined
+): string | null {
+  if (
+    qtyVal === null ||
+    priceVal === null ||
+    sourceTotal === null ||
+    sourceTotal === undefined
+  ) {
+    return null;
+  }
+  const computed = roundCurrency(qtyVal * priceVal);
+  const tolerance = Math.max(0.05, Math.abs(computed) * 0.005);
+  if (Math.abs(sourceTotal - computed) > tolerance) {
+    return `${TOTAL_MISMATCH_PREFIX} (${sourceTotal}) لا يساوي الكمية × السعر (${computed})`;
+  }
+  return null;
+}
+
+function evaluateRowValidation(params: {
+  item_code: string;
+  title: string;
+  unit: string;
+  contract_qty: number | null;
+  contract_unit_price: number | null;
+  source_total?: number | null;
+  extraWarnings?: string[];
+}): {
+  computedTotal: number | null;
+  is_zero_qty: boolean;
+  measurement_type: BoqMeasurementType;
+  errors: string[];
+  warnings: string[];
+} {
+  const {
+    item_code,
+    title,
+    unit,
+    contract_qty,
+    contract_unit_price,
+    source_total,
+    extraWarnings = [],
+  } = params;
+
+  const errors: string[] = [];
+  const warnings: string[] = [...extraWarnings];
+
+  if (!item_code.trim()) {
+    errors.push("كود البند مفقود");
+  }
+  if (!title.trim()) {
+    errors.push("وصف البند مفقود");
+  }
+  if (!unit.trim()) {
+    errors.push("وحدة القياس مفقودة");
+  }
+
+  if (contract_qty === null) {
+    errors.push("الكمية مفقودة أو غير رقمية");
+  } else if (contract_qty < 0) {
+    errors.push("الكمية لا يمكن أن تكون سالبة");
+  } else if (contract_qty === 0) {
+    warnings.push(ZERO_QTY_WARNING);
+  }
+
+  if (contract_unit_price === null) {
+    errors.push("سعر الوحدة مفقود أو غير رقمي");
+  } else if (contract_unit_price < 0) {
+    errors.push("سعر الوحدة لا يمكن أن يكون سالباً");
+  }
+
+  const mismatchWarning = evaluateTotalMismatchWarning(
+    contract_qty,
+    contract_unit_price,
+    source_total
+  );
+  if (mismatchWarning) {
+    warnings.push(mismatchWarning);
+  }
+
+  const computedTotal =
+    contract_qty !== null && contract_unit_price !== null
+      ? roundCurrency(contract_qty * contract_unit_price)
+      : null;
+
+  return {
+    computedTotal,
+    is_zero_qty: contract_qty === 0,
+    measurement_type: detectMeasurementType(unit),
+    errors,
+    warnings,
+  };
+}
+
 /**
- * Parses an Excel (.xlsx/.xls) ArrayBuffer or Uint8Array into structured BOQ rows
- * with automatic header detection, normalization, Phase 0 discipline mapping,
- * zero-qty detection, and exclusion tracking.
+ * Re-computes derived fields, row-level errors, and warnings after an inline edit.
+ * Preserves any non-validation extra warnings (such as unreadable source total text).
+ * Duplicate item_code checks should be applied across all rows via applyDuplicateCodeValidation.
  */
-export function parseBoqWorkbookBuffer(
-  buffer: ArrayBuffer | Uint8Array
-): BoqWorkbookParseResult {
-  const workbook = XLSX.read(buffer, {
-    type: "array",
-    cellDates: false,
-    cellNF: false,
-    cellText: false,
+export function revalidateParsedBoqRow(row: ParsedBoqRow): ParsedBoqRow {
+  const preservedWarnings = row.warnings.filter(
+    (w) => w !== ZERO_QTY_WARNING && !w.startsWith(TOTAL_MISMATCH_PREFIX)
+  );
+  const title = deriveBoqTitle(row.description || row.title);
+  const validated = evaluateRowValidation({
+    item_code: row.item_code,
+    title,
+    unit: row.unit,
+    contract_qty: row.contract_qty,
+    contract_unit_price: row.contract_unit_price,
+    source_total: row.source_total,
+    extraWarnings: preservedWarnings,
   });
+
+  return {
+    ...row,
+    title,
+    specialty: mapDisciplineToSpecialty(row.discipline),
+    measurement_type: validated.measurement_type,
+    is_zero_qty: validated.is_zero_qty,
+    computedTotal: validated.computedTotal,
+    errors: validated.errors,
+    warnings: validated.warnings,
+  };
+}
+
+/**
+ * Decodes a CSV byte buffer using strict UTF-8 first, falling back to windows-1256
+ * so Arabic CSV exports do not suffer from mojibake.
+ */
+export function decodeCsvBuffer(buffer: ArrayBuffer | Uint8Array): string {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder("windows-1256").decode(bytes);
+  }
+  return text.replace(/^\uFEFF/, "");
+}
+
+function parseWorkbookInternal(workbook: XLSX.WorkBook): BoqWorkbookParseResult {
 
   const parsedSheets: string[] = [];
   const skippedSheets: string[] = [];
@@ -545,8 +685,11 @@ export function parseBoqWorkbookBuffer(
           ? cellToString(rawRow[colMap.manufacturers])
           : "";
 
+      const rawTotalCell =
+        colMap.total !== -1 ? rawRow[colMap.total] : null;
       const qtyVal = parseBoqNumber(rawQtyCell);
       const priceVal = parseBoqNumber(rawPriceCell);
+      const sourceTotalVal = parseBoqNumber(rawTotalCell);
 
       const combinedLabel = `${rawCode} ${rawDesc}`.trim();
 
@@ -591,39 +734,14 @@ export function parseBoqWorkbookBuffer(
         description
       );
       const specialty = mapDisciplineToSpecialty(discipline);
-      const measurement_type = detectMeasurementType(rawUnit);
-      const is_zero_qty = qtyVal === 0;
-
-      const rowErrors: string[] = [];
-      const rowWarnings: string[] = [];
-
-      if (!rawCode) {
-        rowErrors.push("كود البند مفقود");
-      }
-      if (!title) {
-        rowErrors.push("وصف البند مفقود");
-      }
-      if (!rawUnit) {
-        rowErrors.push("وحدة القياس مفقودة");
-      }
-      if (qtyVal === null) {
-        rowErrors.push("الكمية مفقودة أو غير رقمية");
-      } else if (qtyVal < 0) {
-        rowErrors.push("الكمية لا يمكن أن تكون سالبة");
-      } else if (qtyVal === 0) {
-        rowWarnings.push("بند بكمية صفر (سيُحفظ مع تفعيل is_zero_qty)");
-      }
-
-      if (priceVal === null) {
-        rowErrors.push("سعر الوحدة مفقود أو غير رقمي");
-      } else if (priceVal < 0) {
-        rowErrors.push("سعر الوحدة لا يمكن أن يكون سالباً");
-      }
-
-      const computedTotal =
-        qtyVal !== null && priceVal !== null
-          ? Math.round(qtyVal * priceVal * 100) / 100
-          : null;
+      const validated = evaluateRowValidation({
+        item_code: rawCode,
+        title,
+        unit: rawUnit,
+        contract_qty: qtyVal,
+        contract_unit_price: priceVal,
+        source_total: sourceTotalVal,
+      });
 
       rows.push({
         rowKey: `${trimmedSheetName}::${excelRowNum}`,
@@ -637,13 +755,14 @@ export function parseBoqWorkbookBuffer(
         contract_unit_price: priceVal,
         discipline,
         specialty,
-        measurement_type,
-        is_zero_qty,
+        measurement_type: validated.measurement_type,
+        is_zero_qty: validated.is_zero_qty,
         section_code: rawSection || activeSection || null,
         approved_manufacturers: rawMfr || null,
-        computedTotal,
-        errors: rowErrors,
-        warnings: rowWarnings,
+        computedTotal: validated.computedTotal,
+        source_total: sourceTotalVal,
+        errors: validated.errors,
+        warnings: validated.warnings,
         excludedByUser: false,
       });
     }
@@ -662,15 +781,192 @@ export function parseBoqWorkbookBuffer(
 }
 
 /**
+ * Parses an Excel (.xlsx/.xls/.xlsm) ArrayBuffer or Uint8Array into structured BOQ rows
+ * with automatic header detection, normalization, Phase 0 discipline mapping,
+ * zero-qty detection, and exclusion tracking.
+ */
+export function parseBoqWorkbookBuffer(
+  buffer: ArrayBuffer | Uint8Array
+): BoqWorkbookParseResult {
+  const workbook = XLSX.read(buffer, {
+    type: "array",
+    cellDates: false,
+    cellNF: false,
+    cellText: false,
+  });
+  return parseWorkbookInternal(workbook);
+}
+
+/**
+ * Parses a CSV ArrayBuffer or Uint8Array using UTF-8 decoding with windows-1256 fallback
+ * so Arabic CSV files render accurately.
+ */
+export function parseBoqCsvBuffer(
+  buffer: ArrayBuffer | Uint8Array
+): BoqWorkbookParseResult {
+  const decoded = decodeCsvBuffer(buffer);
+  const workbook = XLSX.read(decoded, {
+    type: "string",
+    raw: true,
+    cellDates: false,
+    cellNF: false,
+    cellText: false,
+  });
+  return parseWorkbookInternal(workbook);
+}
+
+function toNullableString(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Normalizes untrusted AI-extracted BOQ rows into the exact BoqWorkbookParseResult
+ * structure used by the Excel importer preview and validation pipeline.
+ */
+export function normalizeExtractedBoqRows(
+  rawItems: unknown,
+  sourceLabel: string
+): BoqWorkbookParseResult {
+  const cleanSource = sourceLabel.trim() || "document";
+  const rows: ParsedBoqRow[] = [];
+
+  if (!Array.isArray(rawItems)) {
+    return {
+      sheets: [cleanSource],
+      skippedSheets: [],
+      rows: [],
+      excludedRows: [],
+      autoExcludedCount: 0,
+    };
+  }
+
+  for (let i = 0; i < rawItems.length; i++) {
+    const rowNumber = i + 1;
+    const raw = rawItems[i];
+
+    if (!isPlainObject(raw)) {
+      rows.push({
+        rowKey: `${cleanSource}::${rowNumber}`,
+        sheetName: cleanSource,
+        rowNumber,
+        item_code: "",
+        title: "",
+        description: "",
+        unit: "",
+        contract_qty: null,
+        contract_unit_price: null,
+        discipline: "general",
+        specialty: mapDisciplineToSpecialty("general"),
+        measurement_type: "quantity",
+        is_zero_qty: false,
+        section_code: null,
+        approved_manufacturers: null,
+        computedTotal: null,
+        source_total: null,
+        source_page: null,
+        errors: ["صف غير صالح مستخرج من المستند"],
+        warnings: [],
+        excludedByUser: false,
+      });
+      continue;
+    }
+
+    const rawCode = toNullableString(raw.item_code);
+    const rawDesc = toNullableString(raw.description);
+    const rawUnit = toNullableString(raw.unit);
+    const rawDiscipline = toNullableString(raw.discipline);
+    const rawSection = toNullableString(raw.section_code);
+    const rawMfr = toNullableString(raw.approved_manufacturers);
+    const rawPage = toNullableString(raw.source_page);
+
+    const qtyVal = parseBoqNumber(raw.contract_qty);
+    const priceVal = parseBoqNumber(raw.contract_unit_price);
+    const totalVal = parseBoqNumber(raw.total_price);
+
+    const extraWarnings: string[] = [];
+    const rawTotalText = toNullableString(raw.total_price);
+    if (
+      rawTotalText &&
+      rawTotalText !== "-" &&
+      rawTotalText !== "—" &&
+      totalVal === null
+    ) {
+      extraWarnings.push("الإجمالي المسجل في الملف غير قابل للقراءة كرقم");
+    }
+
+    const description = normalizeBoqDescription(rawDesc);
+    const title = deriveBoqTitle(description);
+    const discipline = inferDisciplineFromText(
+      rawDiscipline,
+      cleanSource,
+      rawSection || null,
+      description
+    );
+    const specialty = mapDisciplineToSpecialty(discipline);
+
+    const validated = evaluateRowValidation({
+      item_code: rawCode,
+      title,
+      unit: rawUnit,
+      contract_qty: qtyVal,
+      contract_unit_price: priceVal,
+      source_total: totalVal,
+      extraWarnings,
+    });
+
+    const sheetLabel = rawPage ? `${cleanSource} (ص ${rawPage})` : cleanSource;
+
+    rows.push({
+      rowKey: `${cleanSource}::${rowNumber}`,
+      sheetName: sheetLabel,
+      rowNumber,
+      item_code: rawCode,
+      title,
+      description,
+      unit: rawUnit,
+      contract_qty: qtyVal,
+      contract_unit_price: priceVal,
+      discipline,
+      specialty,
+      measurement_type: validated.measurement_type,
+      is_zero_qty: validated.is_zero_qty,
+      section_code: rawSection || null,
+      approved_manufacturers: rawMfr || null,
+      computedTotal: validated.computedTotal,
+      source_total: totalVal,
+      source_page: rawPage || null,
+      errors: validated.errors,
+      warnings: validated.warnings,
+      excludedByUser: false,
+    });
+  }
+
+  applyDuplicateCodeValidation(rows);
+
+  return {
+    sheets: [cleanSource],
+    skippedSheets: [],
+    rows,
+    excludedRows: [],
+    autoExcludedCount: 0,
+  };
+}
+
+/**
  * Re-validates duplicate item codes across all non-excluded rows.
  * Mutates errors on rows cleanly by replacing any prior duplicate error.
  */
 export function applyDuplicateCodeValidation(rows: ParsedBoqRow[]): void {
-  const DUP_PREFIX = "كود البند مكرر داخل الملف";
   const counts = new Map<string, number>();
 
   for (const row of rows) {
-    row.errors = row.errors.filter((e) => !e.startsWith(DUP_PREFIX));
+    row.errors = row.errors.filter((e) => !e.startsWith(DUP_CODE_PREFIX));
     if (row.excludedByUser) continue;
     const code = row.item_code.trim();
     if (!code) continue;
@@ -681,7 +977,7 @@ export function applyDuplicateCodeValidation(rows: ParsedBoqRow[]): void {
     if (row.excludedByUser) continue;
     const code = row.item_code.trim();
     if (code && (counts.get(code) ?? 0) > 1) {
-      row.errors.push(`${DUP_PREFIX}: ${code}`);
+      row.errors.push(`${DUP_CODE_PREFIX}: ${code}`);
     }
   }
 }

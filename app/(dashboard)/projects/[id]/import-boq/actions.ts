@@ -113,7 +113,7 @@ export async function importProjectBoqAction(
   const filename =
     typeof input.filename === "string" ? input.filename.trim() : "";
   if (!filename || filename.length > 260) {
-    return { ok: false, message: "اسم ملف الإكسل غير صالح." };
+    return { ok: false, message: "اسم الملف غير صالح." };
   }
 
   const fileSha256 =

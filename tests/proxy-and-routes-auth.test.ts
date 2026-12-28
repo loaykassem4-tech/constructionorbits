@@ -116,7 +116,11 @@ describe("Proxy & Server Auth Guards — Anonymous, Inactive, and RBAC Enforceme
     "/users",
   ];
 
-  const protectedApis = ["/api/assistant", "/api/site-log"];
+  const protectedApis = [
+    "/api/assistant",
+    "/api/site-log",
+    "/api/boq/parse-document",
+  ];
 
   it("redirects anonymous users on EVERY protected page to /login while preserving refreshed/cleared cookies", async () => {
     const { proxy } = await import("@/proxy");

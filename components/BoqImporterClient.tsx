@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -10,7 +10,9 @@ import {
   Info,
   Loader2,
   Lock,
+  ShieldAlert,
   Upload,
+  X,
   XCircle,
 } from "lucide-react";
 import { importProjectBoqAction } from "@/app/(dashboard)/projects/[id]/import-boq/actions";
@@ -20,12 +22,14 @@ import {
   BOQ_DISCIPLINES,
   buildImportPayload,
   mapDisciplineToSpecialty,
+  parseBoqCsvBuffer,
+  parseBoqNumber,
   parseBoqWorkbookBuffer,
+  revalidateParsedBoqRow,
   type BoqWorkbookParseResult,
   type ParsedBoqRow,
 } from "@/lib/boq-parser";
 import {
-  formatNullableNumber,
   formatSAR,
   getMepSpecialtyLabel,
 } from "@/lib/format";
@@ -38,7 +42,43 @@ import type {
 
 type PreviewFilter = "all" | "errors" | "zero_qty" | "excluded";
 
-const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
+const LOCAL_SPREADSHEET_EXT = /\.(xlsx|xls|xlsm)$/i;
+const CSV_EXT = /\.csv$/i;
+const AI_DOCUMENT_EXT = /\.(pdf|docx|png|jpg|jpeg|webp)$/i;
+const ACCEPTED_FILE_EXTENSIONS =
+  ".xlsx,.xls,.xlsm,.csv,.pdf,.docx,.png,.jpg,.jpeg,.webp";
+const MAX_LOCAL_FILE_BYTES = 15 * 1024 * 1024; // 15 MB for local Excel/CSV parsing
+
+interface ParseDocumentApiError {
+  ok: false;
+  code?: string;
+  message?: string;
+}
+
+interface ParseDocumentApiSuccess {
+  ok: true;
+  result: BoqWorkbookParseResult;
+}
+
+type ParseDocumentApiResponse =
+  | ParseDocumentApiSuccess
+  | ParseDocumentApiError;
+
+function formatNonJsonHttpError(status: number): string {
+  if (status === 413) {
+    return "حجم الملف أكبر من الحد المسموح به على الخادم (413). يرجى تقليل حجم الملف أو تقسيمه.";
+  }
+  if (status === 504 || status === 408) {
+    return "انتهت مهلة معالجة الملف على الخادم (504). يرجى المحاولة مرة أخرى بملف أصغر.";
+  }
+  if (status === 401) {
+    return "انتهت جلسة تسجيل الدخول. يرجى إعادة تسجيل الدخول والمحاولة مرة أخرى.";
+  }
+  if (status === 403) {
+    return "ليس لديك صلاحية لاستيراد جدول الكميات.";
+  }
+  return `حدث خطأ غير متوقع أثناء تحليل الملف (HTTP ${status}). يرجى المحاولة مرة أخرى.`;
+}
 
 async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
   const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
@@ -61,6 +101,11 @@ export function BoqImporterClient({
     null
   );
   const [rows, setRows] = useState<ParsedBoqRow[]>([]);
+  const [numericDrafts, setNumericDrafts] = useState<Record<string, string>>(
+    {}
+  );
+  const [isAiExtracted, setIsAiExtracted] = useState(false);
+  const [aiReviewConfirmed, setAiReviewConfirmed] = useState(false);
   const [filter, setFilter] = useState<PreviewFilter>("all");
   const [parseError, setParseError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -70,7 +115,12 @@ export function BoqImporterClient({
   const [isParsing, setIsParsing] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const activeRequestIdRef = useRef<number>(0);
+
   const isModeBlocked = mode === "new_version" && context.newVersionBlocked;
+  const requiresAiConfirmation = isAiExtracted && !aiReviewConfirmed;
 
   const summary = useMemo(() => {
     if (!parseResult) {
@@ -99,55 +149,219 @@ export function BoqImporterClient({
     }
   }, [rows, filter]);
 
+  function resetFileInput() {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  function handleCancelParsing() {
+    activeRequestIdRef.current += 1;
+    if (uploadAbortRef.current) {
+      uploadAbortRef.current.abort();
+      uploadAbortRef.current = null;
+    }
+    setIsParsing(false);
+    setParseError("تم إلغاء معالجة الملف.");
+    resetFileInput();
+  }
+
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    // Prevent duplicate uploads while parsing or submitting
+    if (isParsing || isPending) {
+      resetFileInput();
+      return;
+    }
+
     setParseError(null);
     setSubmitError(null);
     setImportSuccess(null);
+    setAiReviewConfirmed(false);
 
-    if (!/\.(xlsx|xls|xlsm)$/i.test(file.name)) {
-      setParseError("يرجى اختيار ملف إكسل صالح بصيغة .xlsx أو .xls.");
+    const isExcel = LOCAL_SPREADSHEET_EXT.test(file.name);
+    const isCsv = CSV_EXT.test(file.name);
+    const isAiDoc = AI_DOCUMENT_EXT.test(file.name);
+
+    if (!isExcel && !isCsv && !isAiDoc) {
+      setParseError(
+        "يرجى اختيار ملف مدعوم (.xlsx, .xls, .xlsm, .csv, .pdf, .docx, .png, .jpg, .jpeg, .webp)."
+      );
+      resetFileInput();
       return;
     }
 
-    if (file.size > MAX_FILE_BYTES) {
+    if (file.size <= 0) {
+      setParseError("الملف المختار فارغ ولا يحتوي على بيانات.");
+      resetFileInput();
+      return;
+    }
+
+    if ((isExcel || isCsv) && file.size > MAX_LOCAL_FILE_BYTES) {
       setParseError("حجم الملف يتجاوز الحد الأقصى المسموح به (15 ميجابايت).");
+      resetFileInput();
       return;
     }
+
+    // Cancel any previous in-flight request and track this request ID
+    if (uploadAbortRef.current) {
+      uploadAbortRef.current.abort();
+      uploadAbortRef.current = null;
+    }
+    const requestId = ++activeRequestIdRef.current;
 
     setIsParsing(true);
     try {
       const buffer = await file.arrayBuffer();
-      const [hash, parsed] = await Promise.all([
-        computeSha256Hex(buffer),
-        Promise.resolve(parseBoqWorkbookBuffer(buffer)),
-      ]);
+      if (activeRequestIdRef.current !== requestId) return;
 
-      if (parsed.rows.length === 0) {
+      const hash = await computeSha256Hex(buffer);
+      if (activeRequestIdRef.current !== requestId) return;
+
+      if (isExcel || isCsv) {
+        const parsed = isCsv
+          ? parseBoqCsvBuffer(buffer)
+          : parseBoqWorkbookBuffer(buffer);
+
+        if (parsed.rows.length === 0) {
+          setParseResult(null);
+          setRows([]);
+          setNumericDrafts({});
+          setIsAiExtracted(false);
+          setParseError(
+            "لم يتم العثور على جدول كميات صالح داخل الملف. تأكد من وجود أعمدة كود البند والوصف والوحدة والكمية والسعر."
+          );
+          return;
+        }
+
+        setFilename(file.name);
+        setFileSha256(hash);
+        setParseResult(parsed);
+        setRows(parsed.rows);
+        setNumericDrafts({});
+        setIsAiExtracted(false);
+        setAiReviewConfirmed(false);
+        setFilter("all");
+        return;
+      }
+
+      // PDF / DOCX / PNG / JPG / WebP -> Server API powered by Gemini
+      const controller = new AbortController();
+      uploadAbortRef.current = controller;
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/boq/parse-document", {
+        method: "POST",
+        body: formData,
+        signal: controller.signal,
+      });
+
+      // Ignore stale response if user started a newer upload or cancelled
+      if (activeRequestIdRef.current !== requestId) return;
+
+      const contentType = response.headers.get("content-type") ?? "";
+      let payload: ParseDocumentApiResponse | null = null;
+      if (contentType.includes("application/json")) {
+        try {
+          payload = (await response.json()) as ParseDocumentApiResponse;
+        } catch {
+          payload = null;
+        }
+      }
+
+      if (!response.ok || !payload || !payload.ok) {
         setParseResult(null);
         setRows([]);
+        setNumericDrafts({});
+        setIsAiExtracted(false);
         setParseError(
-          "لم يتم العثور على جدول كميات صالح داخل ملف الإكسل. تأكد من وجود أعمدة كود البند والوصف والوحدة والكمية والسعر."
+          payload && !payload.ok && payload.message
+            ? payload.message
+            : formatNonJsonHttpError(response.status)
+        );
+        return;
+      }
+
+      if (!payload.result || payload.result.rows.length === 0) {
+        setParseResult(null);
+        setRows([]);
+        setNumericDrafts({});
+        setIsAiExtracted(false);
+        setParseError(
+          "لم يتم العثور على بنود جدول كميات صالحة داخل المستند."
         );
         return;
       }
 
       setFilename(file.name);
       setFileSha256(hash);
-      setParseResult(parsed);
-      setRows(parsed.rows);
+      setParseResult(payload.result);
+      setRows(payload.result.rows);
+      setNumericDrafts({});
+      setIsAiExtracted(true);
+      setAiReviewConfirmed(false);
       setFilter("all");
-    } catch {
+    } catch (err) {
+      if (activeRequestIdRef.current !== requestId) return;
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setParseError("تم إلغاء معالجة الملف.");
+        return;
+      }
       setParseResult(null);
       setRows([]);
+      setNumericDrafts({});
+      setIsAiExtracted(false);
       setParseError(
-        "تعذر قراءة ملف الإكسل. تأكد من أن الملف غير تالف وغير محمي بكلمة مرور."
+        isExcel || isCsv
+          ? "تعذر قراءة الملف. تأكد من أن الملف غير تالف وغير محمي بكلمة مرور."
+          : "تعذر الاتصال بالخادم لتحليل المستند. يرجى المحاولة مرة أخرى."
       );
     } finally {
-      setIsParsing(false);
+      if (activeRequestIdRef.current === requestId) {
+        uploadAbortRef.current = null;
+        setIsParsing(false);
+        resetFileInput();
+      }
     }
+  }
+
+  function applyRowUpdate(
+    rowKey: string,
+    updater: (row: ParsedBoqRow) => ParsedBoqRow
+  ) {
+    setRows((prev) => {
+      const next = prev.map((r) => {
+        if (r.rowKey !== rowKey) {
+          return { ...r, errors: [...r.errors] };
+        }
+        return revalidateParsedBoqRow(updater(r));
+      });
+      applyDuplicateCodeValidation(next);
+      return next;
+    });
+  }
+
+  function updateRowTextField(
+    rowKey: string,
+    field: "item_code" | "unit",
+    value: string
+  ) {
+    applyRowUpdate(rowKey, (r) => ({ ...r, [field]: value }));
+  }
+
+  function updateRowNumericField(
+    rowKey: string,
+    field: "contract_qty" | "contract_unit_price",
+    rawText: string
+  ) {
+    const draftKey = `${rowKey}:${field}`;
+    setNumericDrafts((prev) => ({ ...prev, [draftKey]: rawText }));
+    const parsedNum = parseBoqNumber(rawText);
+    applyRowUpdate(rowKey, (r) => ({ ...r, [field]: parsedNum }));
   }
 
   function toggleRowExcluded(rowKey: string) {
@@ -179,6 +393,13 @@ export function BoqImporterClient({
   function handleConfirmImport() {
     if (!parseResult || isModeBlocked) return;
     setSubmitError(null);
+
+    if (requiresAiConfirmation) {
+      setSubmitError(
+        "يرجى تأكيد مراجعة البنود المستخرجة مقارنة بالملف الأصلي قبل الاعتماد."
+      );
+      return;
+    }
 
     if (summary.blockingErrorCount > 0) {
       setSubmitError(
@@ -388,7 +609,7 @@ export function BoqImporterClient({
           <label
             htmlFor="boq-excel-input"
             className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
-              isModeBlocked
+              isModeBlocked || isParsing || isPending
                 ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-60"
                 : "border-slate-300 bg-slate-50/50 hover:border-sky-400 hover:bg-sky-50/30"
             }`}
@@ -399,23 +620,55 @@ export function BoqImporterClient({
               <Upload className="h-9 w-9 text-sky-600" />
             )}
             <p className="mt-3 text-sm font-bold text-slate-900">
-              {filename
-                ? `الملف المختار: ${filename}`
-                : "اختر ملف جدول الكميات (.xlsx أو .xls)"}
+              {isParsing
+                ? "جاري تحليل الملف واستخراج البنود..."
+                : filename
+                  ? `الملف المختار: ${filename}`
+                  : "اختر ملف جدول الكميات (Excel، CSV، PDF، DOCX، أو صورة)"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              يتم تحليل الملف محلياً للمعاينة والتدقيق قبل إرساله إلى قاعدة
-              البيانات في معاملة واحدة ذرّية.
+              الصيغ المدعومة: .xlsx، .xls، .xlsm، .csv، .pdf، .docx، .png، .jpg،
+              .jpeg، .webp. يتم تحليل ملفات Excel وCSV محلياً داخل المتصفح.
             </p>
             <input
+              ref={fileInputRef}
               id="boq-excel-input"
               type="file"
-              accept=".xlsx,.xls,.xlsm"
+              accept={ACCEPTED_FILE_EXTENSIONS}
               disabled={isModeBlocked || isParsing || isPending}
               onChange={handleFileChange}
               className="sr-only"
             />
           </label>
+
+          {isParsing ? (
+            <div className="mt-3 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={handleCancelParsing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>إلغاء التحليل</span>
+              </button>
+            </div>
+          ) : null}
+
+          <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+            <p>
+              ملاحظة الخصوصية: عند رفع ملفات{" "}
+              <strong className="font-semibold text-slate-800">
+                PDF أو DOCX أو الصور
+              </strong>
+              ، يتم إرسال محتوى الملف إلى خدمة{" "}
+              <strong className="font-semibold text-slate-800">
+                Google (Gemini)
+              </strong>{" "}
+              لاستخراج البنود للمعاينة فقط، ولا يتم حفظ أي بند إلا بعد مراجعتك
+              وتأكيدك.
+            </p>
+          </div>
 
           {parseError ? (
             <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
@@ -485,6 +738,36 @@ export function BoqImporterClient({
             </div>
           </div>
 
+          {isAiExtracted ? (
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 shadow-xs">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <div className="space-y-2.5">
+                  <p className="font-bold">
+                    راجع البنود مع الملف الأصلي قبل الاعتماد
+                  </p>
+                  <p className="text-xs text-amber-900">
+                    تم استخراج هذه البيانات آلياً باستخدام الذكاء الاصطناعي، وقد
+                    تحتوي على فروق في الأرقام أو الوحدات أو الأكواد. يمكنك تعديل
+                    الحقول مباشرة داخل الجدول أدناه.
+                  </p>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-amber-950">
+                    <input
+                      type="checkbox"
+                      checked={aiReviewConfirmed}
+                      onChange={(e) => setAiReviewConfirmed(e.target.checked)}
+                      className="h-4 w-4 rounded border-amber-400 text-sky-700"
+                    />
+                    <span>
+                      أقرّ بأنني راجعت جميع البنود والكميات والأسعار مع الملف
+                      الأصلي وأتحمل مسؤولية اعتمادها.
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
             <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
@@ -525,6 +808,7 @@ export function BoqImporterClient({
                 disabled={
                   isPending ||
                   isModeBlocked ||
+                  requiresAiConfirmation ||
                   summary.blockingErrorCount > 0 ||
                   summary.items.length === 0
                 }
@@ -549,16 +833,16 @@ export function BoqImporterClient({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1040px] border-collapse text-right text-xs">
+              <table className="w-full min-w-[1160px] border-collapse text-right text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 font-semibold text-slate-600">
                     <th className="px-3 py-3">تضمين</th>
-                    <th className="px-3 py-3">الورقة / الصف</th>
-                    <th className="px-3 py-3">كود البند</th>
+                    <th className="px-3 py-3">المصدر / الصف</th>
+                    <th className="min-w-[120px] px-3 py-3">كود البند</th>
                     <th className="min-w-[220px] px-3 py-3">العنوان والوصف</th>
-                    <th className="px-3 py-3">الوحدة</th>
-                    <th className="px-3 py-3">الكمية</th>
-                    <th className="px-3 py-3">سعر الوحدة</th>
+                    <th className="min-w-[90px] px-3 py-3">الوحدة</th>
+                    <th className="min-w-[120px] px-3 py-3">الكمية</th>
+                    <th className="min-w-[120px] px-3 py-3">سعر الوحدة</th>
                     <th className="px-3 py-3">الإجمالي</th>
                     <th className="px-3 py-3">التخصص (Discipline)</th>
                     <th className="px-3 py-3">الحالة</th>
@@ -568,6 +852,20 @@ export function BoqImporterClient({
                   {filteredRows.slice(0, 250).map((row) => {
                     const hasError =
                       !row.excludedByUser && row.errors.length > 0;
+                    const qtyDraftKey = `${row.rowKey}:contract_qty`;
+                    const priceDraftKey = `${row.rowKey}:contract_unit_price`;
+                    const qtyDisplay =
+                      qtyDraftKey in numericDrafts
+                        ? numericDrafts[qtyDraftKey]
+                        : row.contract_qty === null
+                          ? ""
+                          : String(row.contract_qty);
+                    const priceDisplay =
+                      priceDraftKey in numericDrafts
+                        ? numericDrafts[priceDraftKey]
+                        : row.contract_unit_price === null
+                          ? ""
+                          : String(row.contract_unit_price);
                     return (
                       <tr
                         key={row.rowKey}
@@ -593,8 +891,22 @@ export function BoqImporterClient({
                         <td className="whitespace-nowrap px-3 py-2.5 text-slate-500 tabular-nums">
                           {row.sheetName} #{row.rowNumber}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900">
-                          {row.item_code || "—"}
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          <input
+                            type="text"
+                            value={row.item_code}
+                            disabled={row.excludedByUser}
+                            aria-label={`كود البند صف ${row.rowNumber}`}
+                            onChange={(e) =>
+                              updateRowTextField(
+                                row.rowKey,
+                                "item_code",
+                                e.target.value
+                              )
+                            }
+                            placeholder="مفقود"
+                            className="w-28 rounded-lg border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-900 focus:border-sky-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                          />
                         </td>
                         <td className="px-3 py-2.5">
                           <p className="font-medium text-slate-900">
@@ -606,19 +918,65 @@ export function BoqImporterClient({
                             </p>
                           ) : null}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">
-                          {row.unit || "—"}
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          <input
+                            type="text"
+                            value={row.unit}
+                            disabled={row.excludedByUser}
+                            aria-label={`وحدة البند صف ${row.rowNumber}`}
+                            onChange={(e) =>
+                              updateRowTextField(
+                                row.rowKey,
+                                "unit",
+                                e.target.value
+                              )
+                            }
+                            placeholder="مفقود"
+                            className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-800 focus:border-sky-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                          />
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
-                          {formatNullableNumber(row.contract_qty)}
-                          {row.is_zero_qty ? (
-                            <span className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                              صفري
-                            </span>
-                          ) : null}
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={qtyDisplay}
+                              disabled={row.excludedByUser}
+                              aria-label={`كمية البند صف ${row.rowNumber}`}
+                              onChange={(e) =>
+                                updateRowNumericField(
+                                  row.rowKey,
+                                  "contract_qty",
+                                  e.target.value
+                                )
+                              }
+                              placeholder="—"
+                              className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900 tabular-nums focus:border-sky-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                            />
+                            {row.is_zero_qty ? (
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                صفري
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
-                          {formatNullableNumber(row.contract_unit_price)}
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={priceDisplay}
+                            disabled={row.excludedByUser}
+                            aria-label={`سعر الوحدة صف ${row.rowNumber}`}
+                            onChange={(e) =>
+                              updateRowNumericField(
+                                row.rowKey,
+                                "contract_unit_price",
+                                e.target.value
+                              )
+                            }
+                            placeholder="—"
+                            className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-slate-900 tabular-nums focus:border-sky-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
+                          />
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 font-medium tabular-nums">
                           {formatSAR(row.computedTotal, "—")}
