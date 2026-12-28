@@ -15,6 +15,7 @@ import {
 import { transitionIpcStatusAction } from "@/app/(dashboard)/projects/[id]/ipcs/actions";
 import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
 import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
+import { BRAND_ASSETS, COMPANY_BRAND } from "@/lib/company-brand";
 import { formatNullableNumber, formatRiyadhDate, formatSAR } from "@/lib/format";
 import type { UserRole } from "@/lib/permissions";
 import type {
@@ -268,10 +269,10 @@ export function IpcDetailClient({
         </div>
       ) : null}
 
-      {/* Printable A4 RTL Certificate */}
+      {/* Printable A4 RTL Certificate (always pure white paper on print) */}
       <article
         dir="rtl"
-        className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-xs print:rounded-none print:border-0 print:p-0 print:shadow-none sm:p-8"
+        className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xs print:rounded-none print:border-0 print:bg-white print:p-0 print:text-slate-900 print:shadow-none sm:p-8"
       >
         {watermarkText ? (
           <div
@@ -288,11 +289,28 @@ export function IpcDetailClient({
           </div>
         ) : null}
 
+        {/* Official Letterhead Header — Print Only */}
+        <div className="relative z-10 mb-4 hidden border-b border-slate-200 pb-3 print:block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={BRAND_ASSETS.letterheadHeader}
+            alt={COMPANY_BRAND.nameAr}
+            className="h-auto w-full object-contain"
+          />
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600">
+            <span>{COMPANY_BRAND.nameAr}</span>
+            <span className="tabular-nums">
+              الرقم الموحد: {COMPANY_BRAND.unifiedNumber} • جوال:{" "}
+              {COMPANY_BRAND.mobile} • هاتف: {COMPANY_BRAND.phone}
+            </span>
+          </div>
+        </div>
+
         {/* Header */}
         <div className="relative z-10 flex flex-col gap-4 border-b-2 border-slate-900 pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-xs font-semibold text-sky-800">
-              كونستراكشن أوربتس | Construction Orbits
+              {COMPANY_BRAND.nameAr}
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
               شهادة مستخلص / دفعة
@@ -374,7 +392,7 @@ export function IpcDetailClient({
               {ipc.lines.map((line) => {
                 const boq = boqLabelMap[line.boq_item_id];
                 return (
-                  <tr key={line.id}>
+                  <tr key={line.id} className="print:break-inside-avoid">
                     <td className="border border-slate-300 px-2.5 py-2 font-semibold text-slate-900">
                       {boq?.item_code ?? "—"}
                     </td>
@@ -407,7 +425,7 @@ export function IpcDetailClient({
         </div>
 
         {/* Financial summary */}
-        <div className="relative z-10 mt-6 flex justify-end">
+        <div className="ipc-print-avoid-break relative z-10 mt-6 flex justify-end print:break-inside-avoid">
           <table className="w-full max-w-md border-collapse border border-slate-300 text-xs">
             <tbody>
               <tr>
@@ -478,23 +496,49 @@ export function IpcDetailClient({
           </table>
         </div>
 
-        {/* Audit timestamps / sign-off lines */}
-        <div className="relative z-10 mt-8 grid grid-cols-3 gap-4 border-t border-slate-200 pt-5 text-center text-xs text-slate-600">
+        {/* Audit timestamps / sign-off lines + Approved Stamp on Print */}
+        <div className="ipc-print-avoid-break relative z-10 mt-8 grid grid-cols-3 gap-4 border-t border-slate-200 pt-5 text-center text-xs text-slate-600 print:break-inside-avoid">
           <div>
             <p className="font-semibold text-slate-900">إعداد المكتب الفني</p>
             <p className="mt-1">{formatRiyadhDate(ipc.created_at, "—")}</p>
             <div className="mx-auto mt-8 h-px w-32 bg-slate-400" />
           </div>
-          <div>
+          <div className="flex flex-col items-center">
             <p className="font-semibold text-slate-900">اعتماد مدير المشروع</p>
             <p className="mt-1">{formatRiyadhDate(ipc.approved_at, "—")}</p>
-            <div className="mx-auto mt-8 h-px w-32 bg-slate-400" />
+            {ipc.status === "approved" ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={BRAND_ASSETS.stamp}
+                alt="ختم الشركة المعتمد"
+                className="mt-2 hidden h-20 w-20 object-contain mix-blend-multiply print:block"
+              />
+            ) : (
+              <div className="mx-auto mt-8 h-px w-32 bg-slate-400" />
+            )}
           </div>
           <div>
             <p className="font-semibold text-slate-900">الصرف / المالية</p>
             <p className="mt-1">{formatRiyadhDate(ipc.paid_at, "—")}</p>
             <div className="mx-auto mt-8 h-px w-32 bg-slate-400" />
           </div>
+        </div>
+
+        {/* Official Letterhead Footer — Print Only */}
+        <div className="ipc-print-avoid-break relative z-10 mt-6 hidden border-t border-slate-200 pt-3 print:block print:break-inside-avoid">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[9px] text-slate-600">
+            <span>{COMPANY_BRAND.addressAr}</span>
+            <span>
+              {COMPANY_BRAND.shortAddress} • {COMPANY_BRAND.email} •{" "}
+              {COMPANY_BRAND.website}
+            </span>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={BRAND_ASSETS.letterheadFooter}
+            alt={COMPANY_BRAND.nameEn}
+            className="h-auto w-full object-contain"
+          />
         </div>
       </article>
 

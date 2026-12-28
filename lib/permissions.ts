@@ -33,16 +33,17 @@ export const ROLE_LABELS_AR: Record<UserRole, string> = {
 };
 
 export const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
-  admin: "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/30",
-  pm: "bg-sky-500/15 text-sky-300 ring-1 ring-inset ring-sky-400/30",
+  admin:
+    "bg-amber-100 text-amber-950 ring-1 ring-inset ring-accent-gold/60 dark:bg-accent-gold/15 dark:text-amber-200 dark:ring-accent-gold/40",
+  pm: "bg-sky-100 text-sky-900 ring-1 ring-inset ring-sky-300 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
   tech_office:
-    "bg-indigo-500/15 text-indigo-300 ring-1 ring-inset ring-indigo-400/30",
+    "bg-indigo-100 text-indigo-900 ring-1 ring-inset ring-indigo-300 dark:bg-indigo-500/15 dark:text-indigo-200 dark:ring-indigo-400/30",
   finance:
-    "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/30",
+    "bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
   procurement:
-    "bg-teal-500/15 text-teal-300 ring-1 ring-inset ring-teal-400/30",
+    "bg-teal-100 text-teal-900 ring-1 ring-inset ring-teal-300 dark:bg-teal-500/15 dark:text-teal-200 dark:ring-teal-400/30",
   site_engineer:
-    "bg-slate-500/20 text-slate-200 ring-1 ring-inset ring-slate-400/30",
+    "bg-slate-200 text-slate-900 ring-1 ring-inset ring-slate-300 dark:bg-slate-500/20 dark:text-slate-200 dark:ring-slate-400/30",
 };
 
 export const PERMISSIONS = [

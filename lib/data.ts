@@ -1949,3 +1949,306 @@ export async function getProjectProcurementItems(
     };
   }
 }
+
+// ============================================================================
+// Executive & Site Alert Radar (strictly pre-gated by RBAC before querying)
+// ============================================================================
+
+export type AlertRadarSeverity = "critical" | "warning" | "info";
+
+export interface AlertRadarItem {
+  id: string;
+  category: "daily_logs" | "boq_margin" | "procurement";
+  severity: AlertRadarSeverity;
+  title: string;
+  subtitle: string;
+  href: string;
+}
+
+export interface AlertRadarSourceState {
+  key: "daily_logs" | "boq_margin" | "procurement";
+  label: string;
+  count: number;
+  error?: string;
+}
+
+export interface AlertRadarData {
+  status: "ok" | "partial" | "error";
+  totalAlerts: number;
+  sources: AlertRadarSourceState[];
+  items: AlertRadarItem[];
+  failedSources: string[];
+}
+
+const SEVERITY_ORDER: Record<AlertRadarSeverity, number> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+};
+
+/**
+ * Fetches real alert radar data under the caller's RLS session.
+ * Permissions are checked BEFORE any database query:
+ * - Pending daily logs: all authenticated roles (within RLS scope)
+ * - BOQ loss / overrun items: ONLY roles with `costing:read` (NEVER site_engineer or procurement)
+ * - Long-Lead procurement risks: ONLY roles with `projects:read` (NEVER site_engineer)
+ */
+export async function getAlertRadarData(
+  caller: AuthenticatedUserProfile
+): Promise<AlertRadarData> {
+  const canReadCosting = hasPermission(caller.role, "costing:read");
+  const canReadProjects = hasPermission(caller.role, "projects:read");
+  const canApproveLogs = hasPermission(caller.role, "daily_logs:approve");
+
+  const sources: AlertRadarSourceState[] = [];
+  const items: AlertRadarItem[] = [];
+  const failedSources: string[] = [];
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const projectsMap = await fetchProjectsMapForCaller(supabase, caller);
+
+    // 1) Pending daily logs (everyone, strictly within RLS)
+    const dailyLogsPromise = (async () => {
+      try {
+        const [submittedRes, extraDraftRes] = await Promise.all([
+          supabase
+            .from("site_daily_logs")
+            .select("id, project_id, log_date, status", { count: "exact" })
+            .eq("status", "submitted")
+            .order("log_date", { ascending: false })
+            .limit(4),
+          canApproveLogs
+            ? supabase
+                .from("site_daily_logs")
+                .select("id", { count: "exact", head: true })
+                .eq("status", "draft")
+                .is("created_by", null)
+            : Promise.resolve({ count: 0, error: null }),
+        ]);
+
+        if (submittedRes.error || extraDraftRes.error) {
+          throw new Error("Daily logs alert query failed");
+        }
+
+        const submittedCount = submittedRes.count ?? 0;
+        const unownedDraftCount = extraDraftRes.count ?? 0;
+        const totalPending = submittedCount + unownedDraftCount;
+
+        sources.push({
+          key: "daily_logs",
+          label: "اليوميات المعلقة",
+          count: totalPending,
+        });
+
+        const rows = (submittedRes.data ?? []) as Array<{
+          id: string;
+          project_id: string | null;
+          log_date: string;
+        }>;
+
+        for (const row of rows.slice(0, 3)) {
+          const proj = row.project_id
+            ? projectsMap.get(row.project_id)
+            : undefined;
+          items.push({
+            id: `log-${row.id}`,
+            category: "daily_logs",
+            severity: "warning",
+            title: proj
+              ? `يومية معلقة — ${proj.name}`
+              : "يومية موقع بانتظار الاعتماد",
+            subtitle: `تاريخ اليومية: ${row.log_date}`,
+            href: "/daily-logs?status=submitted",
+          });
+        }
+
+        if (unownedDraftCount > 0) {
+          items.push({
+            id: "logs-unowned-drafts",
+            category: "daily_logs",
+            severity: "info",
+            title: `${unownedDraftCount} مسودة واردة بانتظار المراجعة`,
+            subtitle: "يوميات مسجلة عبر التكامل وتحتاج مراجعة وتقديم",
+            href: "/daily-logs?status=draft",
+          });
+        }
+      } catch (err) {
+        const msg = getSafeArabicErrorMessage(err);
+        sources.push({
+          key: "daily_logs",
+          label: "اليوميات المعلقة",
+          count: 0,
+          error: msg,
+        });
+        failedSources.push("اليوميات المعلقة");
+      }
+    })();
+
+    // 2) BOQ loss / overrun items (STRICTLY gated by costing:read BEFORE querying)
+    const boqRiskPromise = canReadCosting
+      ? (async () => {
+          try {
+            const { data, error } = await supabase
+              .from("v_boq_margin_and_risk_alerts")
+              .select(
+                "boq_item_id, project_id, item_code, title, is_loss_item, is_cost_overrun, is_qty_overrun"
+              )
+              .or(
+                "is_loss_item.eq.true,is_cost_overrun.eq.true,is_qty_overrun.eq.true"
+              )
+              .limit(100);
+
+            if (error) {
+              throw new Error("BOQ risk alerts query failed");
+            }
+
+            const rows = (data ?? []) as Array<{
+              boq_item_id: string;
+              project_id: string;
+              item_code: string;
+              title: string;
+              is_loss_item: boolean;
+              is_cost_overrun: boolean;
+              is_qty_overrun: boolean;
+            }>;
+
+            sources.push({
+              key: "boq_margin",
+              label: "بنود خاسرة أو متجاوزة",
+              count: rows.length,
+            });
+
+            // Sort loss items first, then cost overrun, then qty overrun
+            const sorted = [...rows].sort((a, b) => {
+              const score = (r: typeof a) =>
+                (r.is_loss_item ? 4 : 0) +
+                (r.is_cost_overrun ? 2 : 0) +
+                (r.is_qty_overrun ? 1 : 0);
+              return score(b) - score(a);
+            });
+
+            for (const row of sorted.slice(0, 4)) {
+              const proj = projectsMap.get(row.project_id);
+              const flags: string[] = [];
+              if (row.is_loss_item) flags.push("بند خاسر");
+              if (row.is_cost_overrun) flags.push("تجاوز تكلفة");
+              if (row.is_qty_overrun) flags.push("تجاوز كمية");
+
+              items.push({
+                id: `boq-${row.boq_item_id}`,
+                category: "boq_margin",
+                severity:
+                  row.is_loss_item || row.is_cost_overrun
+                    ? "critical"
+                    : "warning",
+                title: `${row.item_code} — ${row.title}`,
+                subtitle: `${proj ? `${proj.name} • ` : ""}${flags.join("، ")}`,
+                href: `/projects/${row.project_id}`,
+              });
+            }
+          } catch (err) {
+            const msg = getSafeArabicErrorMessage(err);
+            sources.push({
+              key: "boq_margin",
+              label: "بنود خاسرة أو متجاوزة",
+              count: 0,
+              error: msg,
+            });
+            failedSources.push("البنود الخاسرة والمتجاوزة");
+          }
+        })()
+      : Promise.resolve();
+
+    // 3) Long-Lead procurement risks (STRICTLY gated by projects:read BEFORE querying)
+    const procurementPromise = canReadProjects
+      ? (async () => {
+          try {
+            const res = await getProcurementRiskAlerts(caller);
+            if (res.error) {
+              throw new Error(res.error);
+            }
+
+            const risky = res.alerts.filter(
+              (a) => a.risk_status === "at_risk" || a.is_po_overdue === true
+            );
+
+            sources.push({
+              key: "procurement",
+              label: "تنبيهات Long-Lead",
+              count: risky.length,
+            });
+
+            const sorted = [...risky].sort((a, b) => {
+              const score = (r: (typeof risky)[number]) =>
+                (r.is_po_overdue ? 2 : 0) +
+                (r.risk_status === "at_risk" ? 1 : 0);
+              return score(b) - score(a);
+            });
+
+            for (const row of sorted.slice(0, 3)) {
+              const proj = projectsMap.get(row.project_id);
+              const isCritical = row.is_po_overdue === true;
+              const statusLabel = isCritical
+                ? "تأخر أمر الشراء"
+                : "معرّض للتأخير";
+
+              items.push({
+                id: `proc-${row.procurement_item_id}`,
+                category: "procurement",
+                severity: isCritical ? "critical" : "warning",
+                title: row.item_name,
+                subtitle: `${proj ? `${proj.name} • ` : ""}${statusLabel}${
+                  row.at_risk_delay_days && row.at_risk_delay_days > 0
+                    ? ` (${row.at_risk_delay_days} يوم)`
+                    : ""
+                }`,
+                href: `/projects/${row.project_id}/procurement`,
+              });
+            }
+          } catch (err) {
+            const msg = getSafeArabicErrorMessage(err);
+            sources.push({
+              key: "procurement",
+              label: "تنبيهات Long-Lead",
+              count: 0,
+              error: msg,
+            });
+            failedSources.push("تنبيهات Long-Lead");
+          }
+        })()
+      : Promise.resolve();
+
+    await Promise.all([dailyLogsPromise, boqRiskPromise, procurementPromise]);
+
+    items.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+
+    const totalAlerts = sources.reduce(
+      (sum, s) => sum + (s.error ? 0 : s.count),
+      0
+    );
+
+    const status: AlertRadarData["status"] =
+      failedSources.length === 0
+        ? "ok"
+        : failedSources.length >= sources.length
+          ? "error"
+          : "partial";
+
+    return {
+      status,
+      totalAlerts,
+      sources,
+      items: items.slice(0, 6),
+      failedSources,
+    };
+  } catch {
+    return {
+      status: "error",
+      totalAlerts: 0,
+      sources: [],
+      items: [],
+      failedSources: ["رادار التنبيهات"],
+    };
+  }
+}

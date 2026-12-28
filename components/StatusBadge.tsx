@@ -1,4 +1,11 @@
 import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  MinusCircle,
+  XCircle,
+} from "lucide-react";
+import {
   getEvmIndexBadgeMeta,
   getLogStatusMeta,
   getProjectStatusMeta,
@@ -9,10 +16,13 @@ export function LogStatusBadge({ status }: { status: string | null | undefined }
   const meta = getLogStatusMeta(status);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-      {meta.label}
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotClass}`}
+        aria-hidden="true"
+      />
+      <span>{meta.label}</span>
     </span>
   );
 }
@@ -25,10 +35,13 @@ export function ReviewStatusBadge({
   const meta = getReviewStatusMeta(status);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-      {meta.label}
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotClass}`}
+        aria-hidden="true"
+      />
+      <span>{meta.label}</span>
     </span>
   );
 }
@@ -41,10 +54,13 @@ export function ProjectStatusBadge({
   const meta = getProjectStatusMeta(status);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-      {meta.label}
+      <span
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotClass}`}
+        aria-hidden="true"
+      />
+      <span>{meta.label}</span>
     </span>
   );
 }
@@ -59,6 +75,17 @@ export function EvmIndexBadge({
   title?: string;
 }) {
   const meta = getEvmIndexBadgeMeta(value, { isBudgeted });
+  const StatusIcon =
+    !isBudgeted || value === null || value === undefined || !Number.isFinite(value)
+      ? MinusCircle
+      : value >= 1
+        ? CheckCircle2
+        : value >= 0.85
+          ? Clock
+          : value < 0.85
+            ? AlertTriangle
+            : XCircle;
+
   return (
     <span
       title={
@@ -67,9 +94,10 @@ export function EvmIndexBadge({
           ? "الميزانية التقديرية (BAC) غير مُعدّة بعد (0 ر.س)"
           : undefined)
       }
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${meta.badgeClass}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${meta.badgeClass}`}
     >
-      {meta.label}
+      <StatusIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{meta.label}</span>
     </span>
   );
 }

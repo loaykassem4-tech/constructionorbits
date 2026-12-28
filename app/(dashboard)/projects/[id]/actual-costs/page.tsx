@@ -33,6 +33,7 @@ export default async function ProjectActualCostsPage({
   });
 
   const canWrite = hasPermission(user.role, "actual_costs:write");
+  const canImportBoq = hasPermission(user.role, "boq:import");
   const canUploadAttachments = canRoleUploadEntityAttachments(
     user.role,
     "actual_cost"
@@ -84,7 +85,9 @@ export default async function ProjectActualCostsPage({
         actualCosts={costsRes.actualCosts}
         totalCount={costsRes.totalCount}
         boqItems={detailRes.boqItems}
+        boqLoadError={detailRes.error ?? null}
         canWrite={canWrite}
+        canImportBoq={canImportBoq}
         currentUserId={user.id}
         userRole={user.role}
         canUploadAttachments={canUploadAttachments}

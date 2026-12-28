@@ -1,13 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  FileSpreadsheet,
   Loader2,
+  Lock,
   Paperclip,
   Plus,
+  RefreshCw,
   Wallet,
   X,
 } from "lucide-react";
@@ -50,7 +54,9 @@ export function ActualCostsClient({
   actualCosts,
   totalCount,
   boqItems,
+  boqLoadError = null,
   canWrite,
+  canImportBoq = false,
   currentUserId,
   userRole,
   canUploadAttachments,
@@ -59,13 +65,17 @@ export function ActualCostsClient({
   actualCosts: ActualCostRow[];
   totalCount: number;
   boqItems: BoqItemControl[];
+  boqLoadError?: string | null;
   canWrite: boolean;
+  canImportBoq?: boolean;
   currentUserId: string;
   userRole: UserRole;
   canUploadAttachments: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [isRetrying, startRetryTransition] = useTransition();
+  const submittingRef = useRef(false);
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -88,8 +98,18 @@ export function ActualCostsClient({
   const [isInstalled, setIsInstalled] = useState(true);
 
   const boqById = new Map(boqItems.map((b) => [b.boq_item_id, b]));
+  const hasLoadError = Boolean(boqLoadError);
+  const isMissingBoq = canWrite && !hasLoadError && boqItems.length === 0;
+  const canOpenModal = canWrite && !hasLoadError && boqItems.length > 0;
+
+  const handleRetryLoad = () => {
+    startRetryTransition(() => {
+      router.refresh();
+    });
+  };
 
   const openModal = () => {
+    if (!canOpenModal || isPending) return;
     setFormError(null);
     setIdempotencyKey(generateIdempotencyKey());
     setBoqItemId(boqItems[0]?.boq_item_id ?? "");
@@ -105,32 +125,40 @@ export function ActualCostsClient({
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submittingRef.current || isPending) {
+      return;
+    }
+    submittingRef.current = true;
     setFormError(null);
     setNotice(null);
 
     startTransition(async () => {
-      const res = await recordActualCostAction({
-        projectId,
-        boqItemId,
-        costDate,
-        category,
-        amount,
-        description: description || null,
-        referenceNo: referenceNo || null,
-        isAccrued,
-        isInstalled,
-        idempotencyKey,
-      });
+      try {
+        const res = await recordActualCostAction({
+          projectId,
+          boqItemId,
+          costDate,
+          category,
+          amount,
+          description: description || null,
+          referenceNo: referenceNo || null,
+          isAccrued,
+          isInstalled,
+          idempotencyKey,
+        });
 
-      if (!res.ok) {
-        setFormError(res.message);
-        return;
+        if (!res.ok) {
+          setFormError(res.message);
+          return;
+        }
+
+        setOpen(false);
+        setIdempotencyKey("");
+        setNotice({ tone: "success", message: res.message });
+        router.refresh();
+      } finally {
+        submittingRef.current = false;
       }
-
-      setOpen(false);
-      setIdempotencyKey("");
-      setNotice({ tone: "success", message: res.message });
-      router.refresh();
     });
   };
 
@@ -154,6 +182,81 @@ export function ActualCostsClient({
         </div>
       ) : null}
 
+      {hasLoadError ? (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div>
+              <p className="font-semibold">
+                تعذّر تحميل بنود جدول الكميات (BOQ)
+              </p>
+              <p className="mt-0.5 text-xs text-red-800">{boqLoadError}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleRetryLoad}
+            disabled={isRetrying}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-300 bg-white px-3.5 py-2 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRetrying ? "animate-spin" : ""}`}
+            />
+            <span>{isRetrying ? "جارٍ إعادة المحاولة..." : "إعادة المحاولة"}</span>
+          </button>
+        </div>
+      ) : null}
+
+      {!canWrite ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-700"
+        >
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+          <div>
+            <p className="font-semibold text-slate-900">
+              صلاحية العرض فقط للتكاليف الفعلية
+            </p>
+            <p className="mt-0.5 text-xs text-slate-600">
+              دورك الحالي لا يملك صلاحية تسجيل تكلفة فعلية جديدة. هذه الصلاحية
+              متاحة فقط لأدوار الإدارة ومدير المشروع والمالية.
+            </p>
+          </div>
+        </div>
+      ) : isMissingBoq ? (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div>
+              <p className="font-semibold">
+                لا يمكن تسجيل تكلفة فعلية قبل استيراد جدول الكميات (BOQ) لهذا
+                المشروع
+              </p>
+              <p className="mt-0.5 text-xs text-amber-900">
+                {canImportBoq
+                  ? "يتطلب تسجيل أي تكلفة فعلية ربطها ببند من أحدث إصدار لجدول الكميات."
+                  : "يتطلب تسجيل التكلفة الفعلية وجود بنود في جدول الكميات؛ يرجى التنسيق مع مدير المشروع أو المكتب الفني لاستيراد جدول الكميات أولاً."}
+              </p>
+            </div>
+          </div>
+          {canImportBoq ? (
+            <Link
+              href={`/projects/${projectId}/import-boq`}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-amber-700"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              <span>استيراد جدول الكميات (BOQ)</span>
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-bold text-slate-900">
@@ -166,16 +269,46 @@ export function ActualCostsClient({
         </div>
 
         {canWrite ? (
-          <button
-            type="button"
-            onClick={openModal}
-            disabled={isPending || boqItems.length === 0}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" />
-            <span>تسجيل تكلفة فعلية</span>
-          </button>
-        ) : null}
+          <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
+            <button
+              type="button"
+              onClick={openModal}
+              disabled={isPending || !canOpenModal}
+              aria-disabled={isPending || !canOpenModal}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" />
+              <span>تسجيل تكلفة فعلية</span>
+            </button>
+            {isMissingBoq ? (
+              <p className="text-xs font-medium text-amber-800">
+                لا يمكن تسجيل تكلفة فعلية قبل استيراد جدول الكميات (BOQ) لهذا
+                المشروع
+                {canImportBoq ? (
+                  <>
+                    {" — "}
+                    <Link
+                      href={`/projects/${projectId}/import-boq`}
+                      className="underline hover:text-amber-950"
+                    >
+                      استيراد الآن
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+            ) : hasLoadError ? (
+              <p className="text-xs font-medium text-red-700">
+                تعذّر تحميل بنود جدول الكميات؛ أعد المحاولة بالأعلى لتفعيل
+                التسجيل.
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
+            <Lock className="h-3.5 w-3.5 text-slate-400" />
+            <span>للعرض فقط — بدون صلاحية تسجيل</span>
+          </span>
+        )}
       </div>
 
       {actualCosts.length === 0 ? (
@@ -183,9 +316,13 @@ export function ActualCostsClient({
           icon={Wallet}
           title="لا توجد تكاليف فعلية مسجلة لهذا المشروع"
           description={
-            canWrite
-              ? "سجل أول تكلفة فعلية مرتبطة بأحدث إصدار لجدول الكميات."
-              : "لم يتم تسجيل أي تكاليف فعلية لهذا المشروع حتى الآن."
+            !canWrite
+              ? "لم يتم تسجيل أي تكاليف فعلية لهذا المشروع حتى الآن."
+              : hasLoadError
+                ? "تعذّر تحميل بنود جدول الكميات؛ يرجى إعادة المحاولة لتسجيل التكاليف الفعلية."
+                : isMissingBoq
+                  ? "لا يمكن تسجيل تكلفة فعلية قبل استيراد جدول الكميات (BOQ) لهذا المشروع."
+                  : "سجل أول تكلفة فعلية مرتبطة بأحدث إصدار لجدول الكميات."
           }
         />
       ) : (

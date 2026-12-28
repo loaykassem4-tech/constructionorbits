@@ -207,14 +207,14 @@ export function getEvmIndexBadgeMeta(
     return {
       label: NOT_BUDGETED_SHORT_AR,
       badgeClass:
-        "bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200",
+        "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-300 dark:ring-slate-600",
     };
   }
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return {
       label: "—",
       badgeClass:
-        "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200",
+        "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-300 dark:ring-slate-600",
     };
   }
 
@@ -223,19 +223,20 @@ export function getEvmIndexBadgeMeta(
     return {
       label,
       badgeClass:
-        "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+        "bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
     };
   }
   if (value >= 0.85) {
     return {
       label,
       badgeClass:
-        "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+        "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
     };
   }
   return {
     label,
-    badgeClass: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-200",
+    badgeClass:
+      "bg-red-50 text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30",
   };
 }
 
@@ -248,8 +249,8 @@ export function getProjectStatusMeta(status: string | null | undefined): {
     return {
       label: "غير محدد",
       badgeClass:
-        "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
-      dotClass: "bg-slate-400",
+        "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
+      dotClass: "bg-slate-500 dark:bg-slate-400",
     };
   }
 
@@ -261,15 +262,16 @@ export function getProjectStatusMeta(status: string | null | undefined): {
       return {
         label: "نشط",
         badgeClass:
-          "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
-        dotClass: "bg-emerald-500",
+          "bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
+        dotClass: "bg-emerald-600 dark:bg-emerald-400",
       };
     case "completed":
     case "closed":
       return {
         label: "مكتمل",
-        badgeClass: "bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-200",
-        dotClass: "bg-sky-500",
+        badgeClass:
+          "bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-300 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
+        dotClass: "bg-sky-600 dark:bg-sky-400",
       };
     case "on_hold":
     case "paused":
@@ -283,8 +285,8 @@ export function getProjectStatusMeta(status: string | null | undefined): {
               ? "مسودة"
               : "معلّق",
         badgeClass:
-          "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
-        dotClass: "bg-amber-500",
+          "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
+        dotClass: "bg-amber-600 dark:bg-amber-400",
       };
     case "delayed":
     case "at_risk":
@@ -295,15 +297,16 @@ export function getProjectStatusMeta(status: string | null | undefined): {
           normalized === "cancelled" || normalized === "canceled"
             ? "ملغي"
             : "متأخر",
-        badgeClass: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-200",
-        dotClass: "bg-red-500",
+        badgeClass:
+          "bg-red-50 text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30",
+        dotClass: "bg-red-600 dark:bg-red-400",
       };
     default:
       return {
         label: status,
         badgeClass:
-          "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
-        dotClass: "bg-slate-400",
+          "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
+        dotClass: "bg-slate-500 dark:bg-slate-400",
       };
   }
 }
@@ -318,34 +321,37 @@ export function getLogStatusMeta(status: string | null | undefined): {
       return {
         label: "مسودة",
         badgeClass:
-          "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-200",
-        dotClass: "bg-slate-500",
+          "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
+        dotClass: "bg-slate-500 dark:bg-slate-400",
       };
     case "submitted":
     case "pending_approval":
       return {
         label: "مقدّم للاعتماد",
-        badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
-        dotClass: "bg-amber-500",
+        badgeClass:
+          "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
+        dotClass: "bg-amber-600 dark:bg-amber-400",
       };
     case "approved":
       return {
         label: "معتمد",
         badgeClass:
-          "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
-        dotClass: "bg-emerald-500",
+          "bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
+        dotClass: "bg-emerald-600 dark:bg-emerald-400",
       };
     case "rejected":
       return {
         label: "مرفوض",
-        badgeClass: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-200",
-        dotClass: "bg-red-500",
+        badgeClass:
+          "bg-red-50 text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30",
+        dotClass: "bg-red-600 dark:bg-red-400",
       };
     default:
       return {
         label: status || "غير محدد",
-        badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
-        dotClass: "bg-slate-400",
+        badgeClass:
+          "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
+        dotClass: "bg-slate-500 dark:bg-slate-400",
       };
   }
 }
@@ -358,8 +364,9 @@ export function getReviewStatusMeta(status: string | null | undefined): {
   if (!status) {
     return {
       label: "غير متوفر",
-      badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
-      dotClass: "bg-slate-400",
+      badgeClass:
+        "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
+      dotClass: "bg-slate-500 dark:bg-slate-400",
     };
   }
 
@@ -372,8 +379,9 @@ export function getReviewStatusMeta(status: string | null | undefined): {
   ) {
     return {
       label: normalized === "draft" ? "مسودة" : "بانتظار المراجعة",
-      badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
-      dotClass: "bg-amber-500",
+      badgeClass:
+        "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
+      dotClass: "bg-amber-600 dark:bg-amber-400",
     };
   }
   if (
@@ -385,8 +393,8 @@ export function getReviewStatusMeta(status: string | null | undefined): {
     return {
       label: normalized === "approved" ? "معتمد" : "تمت المراجعة",
       badgeClass:
-        "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
-      dotClass: "bg-emerald-500",
+        "bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
+      dotClass: "bg-emerald-600 dark:bg-emerald-400",
     };
   }
   if (
@@ -396,15 +404,17 @@ export function getReviewStatusMeta(status: string | null | undefined): {
   ) {
     return {
       label: normalized === "rejected" ? "مرفوض" : "يتطلب تصحيح",
-      badgeClass: "bg-red-50 text-red-800 ring-1 ring-inset ring-red-200",
-      dotClass: "bg-red-500",
+      badgeClass:
+        "bg-red-50 text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30",
+      dotClass: "bg-red-600 dark:bg-red-400",
     };
   }
 
   return {
     label: status,
-    badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
-    dotClass: "bg-slate-400",
+    badgeClass:
+      "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
+    dotClass: "bg-slate-500 dark:bg-slate-400",
   };
 }
 
