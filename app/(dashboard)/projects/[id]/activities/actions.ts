@@ -173,3 +173,204 @@ export async function upsertProjectActivityAction(
     };
   }
 }
+
+// ============================================================================
+// Primavera P6 (.xer) Chunked Atomic Import Actions (Migration 000010)
+// ============================================================================
+
+export interface BeginP6ImportInput {
+  projectId: string;
+  p6ProjId: string;
+  projShortName: string;
+  fileName: string;
+  fileSha256: string;
+  encodingUsed: "utf-8" | "windows-1256" | "windows-1252";
+  headerVersion?: string | null;
+  planStartDate?: string | null;
+  planEndDate?: string | null;
+  scdEndDate?: string | null;
+  dataDate?: string | null;
+  calendarDaysDuration?: number | null;
+  warnings: Array<{
+    code: string;
+    count: number;
+    messageAr: string;
+    messageEn: string;
+    samples?: string[];
+  }>;
+}
+
+export interface BeginP6ImportResult {
+  ok: boolean;
+  message: string;
+  batchId?: string;
+  idempotentReplay?: boolean;
+  isActive?: boolean;
+}
+
+export async function beginP6ImportBatchAction(
+  input: BeginP6ImportInput
+): Promise<BeginP6ImportResult> {
+  const auth = await requireActionPermission("projects:write");
+  if (!auth.ok) return { ok: false, message: auth.error };
+
+  if (!isValidUuid(input.projectId)) {
+    return { ok: false, message: "معرف المشروع غير صالح." };
+  }
+  if (!/^[0-9a-f]{64}$/i.test(input.fileSha256.trim())) {
+    return { ok: false, message: "بصمة الملف (SHA-256) غير صالحة." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("begin_p6_import_batch", {
+      p_project_id: input.projectId,
+      p_p6_proj_id: input.p6ProjId,
+      p_proj_short_name: input.projShortName,
+      p_file_name: input.fileName,
+      p_file_sha256: input.fileSha256.toLowerCase(),
+      p_encoding_used: input.encodingUsed,
+      p_header_version: input.headerVersion || null,
+      p_plan_start_date: input.planStartDate || null,
+      p_plan_end_date: input.planEndDate || null,
+      p_scd_end_date: input.scdEndDate || null,
+      p_data_date: input.dataDate || null,
+      p_calendar_days_duration: input.calendarDaysDuration ?? null,
+      p_warnings: input.warnings ?? [],
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        message: mapRpcErrorToArabic(error, "تعذر بدء استيراد جدول P6."),
+      };
+    }
+
+    const row = data as {
+      batch_id?: string;
+      idempotent_replay?: boolean;
+      is_active?: boolean;
+    } | null;
+
+    return {
+      ok: true,
+      message: row?.idempotent_replay
+        ? "هذا الملف مستورد مسبقاً بنفس البصمة (SHA-256)."
+        : "تم إنشاء دفعة الاستيراد بنجاح.",
+      batchId: row?.batch_id,
+      idempotentReplay: Boolean(row?.idempotent_replay),
+      isActive: Boolean(row?.is_active),
+    };
+  } catch {
+    return { ok: false, message: "تعذر الاتصال بالخادم لبدء الاستيراد." };
+  }
+}
+
+export async function appendP6ImportChunkAction(input: {
+  batchId: string;
+  calendars?: unknown[];
+  wbsNodes?: unknown[];
+  activities?: unknown[];
+  predecessors?: unknown[];
+}): Promise<{ ok: boolean; message: string }> {
+  const auth = await requireActionPermission("projects:write");
+  if (!auth.ok) return { ok: false, message: auth.error };
+
+  if (!isValidUuid(input.batchId)) {
+    return { ok: false, message: "معرف دفعة الاستيراد غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("append_p6_import_chunk", {
+      p_batch_id: input.batchId,
+      p_calendars: input.calendars ?? [],
+      p_wbs_nodes: input.wbsNodes ?? [],
+      p_activities: input.activities ?? [],
+      p_predecessors: input.predecessors ?? [],
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        message: mapRpcErrorToArabic(error, "تعذر رفع جزء من بيانات جدول P6."),
+      };
+    }
+
+    return { ok: true, message: "OK" };
+  } catch {
+    return { ok: false, message: "تعذر الاتصال بالخادم أثناء رفع البيانات." };
+  }
+}
+
+export async function finalizeP6ImportBatchAction(input: {
+  projectId: string;
+  batchId: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const auth = await requireActionPermission("projects:write");
+  if (!auth.ok) return { ok: false, message: auth.error };
+
+  if (!isValidUuid(input.projectId) || !isValidUuid(input.batchId)) {
+    return { ok: false, message: "معرف المشروع أو الدفعة غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("finalize_p6_import_batch", {
+      p_batch_id: input.batchId,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        message: mapRpcErrorToArabic(error, "تعذر تفعيل جدول P6 المستورد."),
+      };
+    }
+
+    revalidatePath(`/projects/${input.projectId}`);
+    revalidatePath(`/projects/${input.projectId}/activities`);
+
+    return {
+      ok: true,
+      message: "تم استيراد جدول Primavera P6 وتفعيله بنجاح.",
+    };
+  } catch {
+    return { ok: false, message: "تعذر الاتصال بالخادم لتفعيل الجدول." };
+  }
+}
+
+export async function activateP6BatchAction(input: {
+  projectId: string;
+  batchId: string;
+}): Promise<{ ok: boolean; message: string }> {
+  const auth = await requireActionPermission("projects:write");
+  if (!auth.ok) return { ok: false, message: auth.error };
+
+  if (!isValidUuid(input.projectId) || !isValidUuid(input.batchId)) {
+    return { ok: false, message: "معرف المشروع أو الدفعة غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("activate_p6_batch", {
+      p_batch_id: input.batchId,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        message: mapRpcErrorToArabic(error, "تعذر تفعيل هذا الإصدار."),
+      };
+    }
+
+    revalidatePath(`/projects/${input.projectId}`);
+    revalidatePath(`/projects/${input.projectId}/activities`);
+
+    return {
+      ok: true,
+      message: "تم تفعيل الإصدار المحدد بنجاح.",
+    };
+  } catch {
+    return { ok: false, message: "تعذر الاتصال بالخادم لتفعيل الإصدار." };
+  }
+}

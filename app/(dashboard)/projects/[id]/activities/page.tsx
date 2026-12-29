@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { P6SchedulePanel } from "@/components/P6SchedulePanel";
 import { ProjectActivitiesClient } from "@/components/ProjectActivitiesClient";
 import { ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
@@ -10,6 +11,7 @@ import {
   getProjectActivities,
   getProjectControlDetail,
 } from "@/lib/data";
+import { getProjectP6Schedule } from "@/lib/p6-data";
 import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
@@ -27,12 +29,13 @@ export default async function ProjectActivitiesPage({
   const canReadFinancial = hasPermission(user.role, "financial:read");
   const canWrite = hasPermission(user.role, "projects:write");
 
-  const [detailRes, activitiesRes, ratesRes] = await Promise.all([
+  const [detailRes, activitiesRes, ratesRes, p6Res] = await Promise.all([
     canReadFinancial
       ? getProjectControlDetail(user, id)
       : Promise.resolve({ project: null, boqItems: [], notFound: false }),
     getProjectActivities(user, id),
     getProductivityRates(user),
+    getProjectP6Schedule(user, id),
   ]);
 
   if (detailRes.notFound) {
@@ -68,6 +71,18 @@ export default async function ProjectActivitiesPage({
           </p>
         ) : null}
       </div>
+
+      <P6SchedulePanel
+        projectId={id}
+        batches={p6Res.batches}
+        activeBatch={p6Res.activeBatch}
+        wbsNodes={p6Res.wbsNodes}
+        activities={p6Res.activities}
+        predecessors={p6Res.predecessors}
+        canWrite={canWrite}
+        schemaMissing={p6Res.schemaMissing}
+        loadError={p6Res.error}
+      />
 
       {activitiesRes.error ? <ErrorBanner message={activitiesRes.error} /> : null}
       {ratesRes.error ? <ErrorBanner message={ratesRes.error} /> : null}
