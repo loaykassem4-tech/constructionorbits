@@ -17,6 +17,9 @@ import {
   LogOut,
   Menu,
   Package,
+  PackageCheck,
+  ReceiptText,
+  ShoppingCart,
   Users,
   UsersRound,
   Wallet,
@@ -42,6 +45,9 @@ const NAV_ICONS: Record<NavItemDefinition["href"], LucideIcon> = {
   "/projects": FolderKanban,
   "/workforce": HardHat,
   "/custodies": Wallet,
+  "/procurement/purchase-orders": ShoppingCart,
+  "/procurement/grns": PackageCheck,
+  "/procurement/invoices": ReceiptText,
   "/materials": Package,
   "/quotes": FileSpreadsheet,
   "/daily-logs": ClipboardList,
@@ -161,31 +167,62 @@ export function SidebarShell({
         className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
         aria-label={isRtl ? "التنقل الرئيسي" : "Main navigation"}
       >
-        {permittedItems.map((item) => {
-          const Icon = NAV_ICONS[item.href];
-          const active = isActive(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                active
-                  ? "bg-primary/12 font-semibold text-primary ring-1 ring-inset ring-primary/25 dark:bg-accent/15 dark:text-accent dark:ring-accent/30"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <Icon
-                className={`h-5 w-5 shrink-0 transition-colors ${
-                  active
-                    ? "text-primary dark:text-accent"
-                    : "text-muted-foreground group-hover:text-foreground"
-                }`}
-              />
-              <span className="truncate">{getNavItemLabel(item, locale)}</span>
-            </Link>
+        {(() => {
+          const procurementItems = permittedItems.filter(
+            (i) => i.group === "procurement"
           );
-        })}
+          const rendered: React.ReactNode[] = [];
+          let procurementRendered = false;
+
+          const renderLink = (item: NavItemDefinition) => {
+            const Icon = NAV_ICONS[item.href];
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  active
+                    ? "bg-primary/12 font-semibold text-primary ring-1 ring-inset ring-primary/25 dark:bg-accent/15 dark:text-accent dark:ring-accent/30"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <Icon
+                  className={`h-5 w-5 shrink-0 transition-colors ${
+                    active
+                      ? "text-primary dark:text-accent"
+                      : "text-muted-foreground group-hover:text-foreground"
+                  }`}
+                />
+                <span className="truncate">{getNavItemLabel(item, locale)}</span>
+              </Link>
+            );
+          };
+
+          for (const item of permittedItems) {
+            if (item.group === "procurement") {
+              if (!procurementRendered) {
+                procurementRendered = true;
+                rendered.push(
+                  <div
+                    key="group-procurement"
+                    className="my-2 space-y-1 border-y border-sidebar-border/70 py-2"
+                  >
+                    <p className="px-3.5 pb-1 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+                      {isRtl ? "المشتريات" : "Procurement"}
+                    </p>
+                    {procurementItems.map(renderLink)}
+                  </div>
+                );
+              }
+              continue;
+            }
+            rendered.push(renderLink(item));
+          }
+
+          return rendered;
+        })()}
       </nav>
 
       {/* User Identity & Regional Context */}

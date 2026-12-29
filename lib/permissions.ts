@@ -93,6 +93,16 @@ export const PERMISSIONS = [
   "delays:read",
   "delays:write",
   "delays:submit_eot",
+  "po:read",
+  "po:write",
+  "po:approve",
+  "grn:read",
+  "grn:write",
+  "supplier_invoice:read",
+  "supplier_invoice:write",
+  "supplier_invoice:approve",
+  "supplier_invoice:pay",
+  "supplier_invoice:void",
   "quotes:read",
   "quotes:write",
   "assistant:use",
@@ -335,6 +345,43 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
     granted.add("delays:submit_eot");
   }
 
+  // Phase 9A: 3-Way Matching (PO -> GRN -> Supplier Invoice)
+  // GRN read is available to all 6 roles (site_engineer scoped to assigned projects, zero SAR)
+  granted.add("grn:read");
+  if (row.dailyLogs === "create_submit_own") {
+    granted.add("grn:write");
+  }
+  if (row.projects !== "no") {
+    // admin, pm, tech_office, finance, procurement (NEVER site_engineer)
+    granted.add("po:read");
+    granted.add("supplier_invoice:read");
+  }
+  if (row.users === "manage") {
+    // admin
+    granted.add("po:write");
+    granted.add("po:approve");
+    granted.add("grn:write");
+    granted.add("supplier_invoice:write");
+    granted.add("supplier_invoice:approve");
+    granted.add("supplier_invoice:pay");
+    granted.add("supplier_invoice:void");
+  } else if (row.changeOrdersApprove) {
+    // pm
+    granted.add("po:write");
+    granted.add("po:approve");
+    granted.add("grn:write");
+    granted.add("supplier_invoice:approve");
+  } else if (row.procurementWrite && !row.changeOrdersCreate) {
+    // procurement
+    granted.add("po:write");
+    granted.add("grn:write");
+    granted.add("supplier_invoice:write");
+  } else if (row.ipc === "pay") {
+    // finance
+    granted.add("supplier_invoice:write");
+    granted.add("supplier_invoice:pay");
+  }
+
   // Quotes
   if (row.quotes === "full" || row.quotes === "read") {
     granted.add("quotes:read");
@@ -397,6 +444,14 @@ const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "workforce:write",
   "custodies:read",
   "custodies:write",
+  "po:read",
+  "po:write",
+  "po:approve",
+  "supplier_invoice:read",
+  "supplier_invoice:write",
+  "supplier_invoice:approve",
+  "supplier_invoice:pay",
+  "supplier_invoice:void",
   "quotes:read",
   "quotes:write",
   "assistant:use",
@@ -413,6 +468,8 @@ export function shouldRedirectSiteEngineerToDailyLogs(
   );
 }
 
+export type NavGroupKey = "procurement";
+
 export interface NavItemDefinition {
   href:
     | "/"
@@ -420,6 +477,9 @@ export interface NavItemDefinition {
     | "/workforce"
     | "/custodies"
     | "/materials"
+    | "/procurement/purchase-orders"
+    | "/procurement/grns"
+    | "/procurement/invoices"
     | "/quotes"
     | "/daily-logs"
     | "/inspections"
@@ -429,6 +489,7 @@ export interface NavItemDefinition {
     | "/users";
   label: string;
   requiredPermission: Permission;
+  group?: NavGroupKey;
 }
 
 export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
@@ -453,9 +514,28 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     requiredPermission: "custodies:read",
   },
   {
+    href: "/procurement/purchase-orders",
+    label: "أوامر الشراء",
+    requiredPermission: "po:read",
+    group: "procurement",
+  },
+  {
+    href: "/procurement/grns",
+    label: "استلام المواد (GRN)",
+    requiredPermission: "grn:read",
+    group: "procurement",
+  },
+  {
+    href: "/procurement/invoices",
+    label: "فواتير الموردين",
+    requiredPermission: "supplier_invoice:read",
+    group: "procurement",
+  },
+  {
     href: "/materials",
     label: "كتالوج أسعار المواد",
     requiredPermission: "projects:read",
+    group: "procurement",
   },
   {
     href: "/quotes",
@@ -499,6 +579,9 @@ export const SIDEBAR_NAV_LABELS_EN: Record<NavItemDefinition["href"], string> = 
   "/projects": "Projects & Controls",
   "/workforce": "Workforce & Payroll",
   "/custodies": "Custodies & Cash",
+  "/procurement/purchase-orders": "Purchase Orders",
+  "/procurement/grns": "Goods Receipts (GRN)",
+  "/procurement/invoices": "Supplier Invoices",
   "/materials": "Material Price Catalog",
   "/quotes": "Quote Reviews",
   "/daily-logs": "Daily Site Logs",

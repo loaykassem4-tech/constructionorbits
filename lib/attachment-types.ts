@@ -10,6 +10,9 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "ipc",
   "inspection_request",
   "project_delay",
+  "purchase_order",
+  "grn",
+  "supplier_invoice",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -183,6 +186,34 @@ export function getCategoriesForEntity(
     }
     return base;
   }
+  if (entityType === "purchase_order") {
+    return ["approval", "general", "drawing", "other"];
+  }
+  if (entityType === "grn") {
+    if (role === "site_engineer") {
+      return [
+        "delivery_note",
+        "general",
+        "site_photo_before",
+        "site_photo_after",
+        "before_photo",
+        "after_photo",
+      ];
+    }
+    return [
+      "delivery_note",
+      "general",
+      "site_photo_before",
+      "site_photo_after",
+      "before_photo",
+      "after_photo",
+      "approval",
+      "other",
+    ];
+  }
+  if (entityType === "supplier_invoice") {
+    return ["invoice", "approval", "delivery_note", "general", "other"];
+  }
   return ["measurement_sheet", "approval", "invoice", "drawing", "other", "general"];
 }
 
@@ -208,6 +239,17 @@ export function getAttachmentLockMode(
     if (status === "approved_with_comments") {
       return options?.commentsClosed ? "locked" : "add_only";
     }
+    return "locked";
+  }
+
+  if (entityType === "purchase_order") {
+    if (status === "draft") return "writable";
+    if (status === "pending_approval") return "add_only";
+    return "locked";
+  }
+
+  if (entityType === "grn") {
+    if (status === "draft") return "writable";
     return "locked";
   }
 
@@ -271,6 +313,22 @@ export function canRoleUploadEntityAttachments(
       );
     case "change_order":
       return role === "admin" || role === "pm" || role === "tech_office";
+    case "purchase_order":
+      return role === "admin" || role === "pm" || role === "procurement";
+    case "supplier_invoice":
+      return (
+        role === "admin" ||
+        role === "pm" ||
+        role === "procurement" ||
+        role === "finance"
+      );
+    case "grn":
+      return (
+        role === "admin" ||
+        role === "pm" ||
+        role === "procurement" ||
+        role === "site_engineer"
+      );
     case "site_daily_log":
     case "inspection_request":
     case "project_delay":

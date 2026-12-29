@@ -7,6 +7,7 @@ import {
   AlertCircle,
   CheckCircle2,
   FileSpreadsheet,
+  Info,
   Loader2,
   Lock,
   Paperclip,
@@ -18,6 +19,7 @@ import {
 import { recordActualCostAction } from "@/app/(dashboard)/projects/[id]/actual-costs/actions";
 import { EmptyState } from "@/components/EmptyState";
 import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
+import { useLanguage } from "@/components/LanguageProvider";
 import { formatRiyadhDate, formatSAR } from "@/lib/format";
 import type { UserRole } from "@/lib/permissions";
 import type { ActualCostRow, BoqItemControl, CostCategory } from "@/lib/types";
@@ -73,6 +75,8 @@ export function ActualCostsClient({
   canUploadAttachments: boolean;
 }) {
   const router = useRouter();
+  const { locale } = useLanguage();
+  const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
   const [isRetrying, startRetryTransition] = useTransition();
   const submittingRef = useRef(false);
@@ -164,6 +168,26 @@ export function ActualCostsClient({
 
   return (
     <div className="space-y-4">
+      <div
+        role="note"
+        className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-sky-300/70 bg-sky-50/80 px-4 py-3 text-xs text-sky-950 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100"
+      >
+        <div className="flex items-start gap-2.5">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700 dark:text-sky-300" />
+          <p className="leading-relaxed">
+            {isEn
+              ? "Approved Purchase Order supplier invoices are posted to Actual Costs automatically upon approval. Do not re-enter them manually to avoid double-counting."
+              : "تُرحَّل فواتير الموردين المرتبطة بأوامر الشراء تلقائياً إلى التكاليف الفعلية فور اعتمادها. يُرجى عدم إدخالها يدوياً لتجنّب احتساب التكلفة مرتين."}
+          </p>
+        </div>
+        <Link
+          href="/procurement/invoices"
+          className="shrink-0 font-semibold text-sky-800 underline underline-offset-2 hover:text-sky-950 dark:text-sky-200 dark:hover:text-sky-100"
+        >
+          {isEn ? "View Supplier Invoices" : "عرض فواتير الموردين"}
+        </Link>
+      </div>
+
       {notice ? (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
