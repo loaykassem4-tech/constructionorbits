@@ -14,6 +14,7 @@ BEGIN;
 DO $$
 DECLARE
   v_today date := app_private.riyadh_today();
+  v_client_id uuid;
   v_p1 uuid := gen_random_uuid();
   v_p2 uuid := gen_random_uuid();
   v_boq1 uuid := gen_random_uuid();
@@ -47,20 +48,20 @@ BEGIN
   -- --------------------------------------------------------------------------
   INSERT INTO auth.users (
     id,
+    instance_id,
     aud,
     role,
     email,
-    raw_app_meta_data,
-    raw_user_meta_data,
+    encrypted_password,
     created_at,
     updated_at
   ) VALUES
-    (v_admin, 'authenticated', 'authenticated', 'p8-admin-' || v_admin::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
-    (v_pm, 'authenticated', 'authenticated', 'p8-pm-' || v_pm::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
-    (v_se_assigned, 'authenticated', 'authenticated', 'p8-se1-' || v_se_assigned::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
-    (v_se_unassigned, 'authenticated', 'authenticated', 'p8-se2-' || v_se_unassigned::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
-    (v_finance, 'authenticated', 'authenticated', 'p8-fin-' || v_finance::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
-    (v_procurement, 'authenticated', 'authenticated', 'p8-proc-' || v_procurement::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now())
+    (v_admin, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'p8-admin-' || v_admin::text || '@test.local', '$2a$10$testplaceholderhash000000000000000000000000000000000000', now(), now()),
+    (v_pm, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'p8-pm-' || v_pm::text || '@test.local', '$2a$10$testplaceholderhash000000000000000000000000000000000000', now(), now()),
+    (v_se_assigned, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'p8-se1-' || v_se_assigned::text || '@test.local', '$2a$10$testplaceholderhash000000000000000000000000000000000000', now(), now()),
+    (v_se_unassigned, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'p8-se2-' || v_se_unassigned::text || '@test.local', '$2a$10$testplaceholderhash000000000000000000000000000000000000', now(), now()),
+    (v_finance, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'p8-fin-' || v_finance::text || '@test.local', '$2a$10$testplaceholderhash000000000000000000000000000000000000', now(), now()),
+    (v_procurement, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'p8-proc-' || v_procurement::text || '@test.local', '$2a$10$testplaceholderhash000000000000000000000000000000000000', now(), now())
   ON CONFLICT (id) DO NOTHING;
 
   INSERT INTO public.user_profiles (id, full_name, role, is_active) VALUES
@@ -75,22 +76,29 @@ BEGIN
     role = EXCLUDED.role,
     is_active = EXCLUDED.is_active;
 
-  INSERT INTO public.projects (id, project_code, name, status) VALUES
-    (v_p1, 'P8-T1-' || substr(v_p1::text, 1, 6), 'Phase 8 Test Project 1', 'active'),
-    (v_p2, 'P8-T2-' || substr(v_p2::text, 1, 6), 'Phase 8 Test Project 2', 'active');
+  INSERT INTO public.clients (name)
+  VALUES ('P8 Test Client')
+  RETURNING id INTO v_client_id;
+
+  INSERT INTO public.projects (id, client_id, project_code, name, status) VALUES
+    (v_p1, v_client_id, 'P8-T1-' || substr(v_p1::text, 1, 6), 'Phase 8 Test Project 1', 'active'),
+    (v_p2, v_client_id, 'P8-T2-' || substr(v_p2::text, 1, 6), 'Phase 8 Test Project 2', 'active');
 
   INSERT INTO public.user_project_assignments (user_id, project_id, assigned_from, assigned_to, updated_by)
   VALUES (v_se_assigned, v_p1, v_today - 1, NULL, v_admin);
 
-  INSERT INTO public.boq_items (id, project_id, version_number, item_code, title, unit, contract_qty, contract_unit_price)
-  VALUES
-    (v_boq1, v_p1, 1, 'C-01', 'Concrete P1', 'm3', 100, 500),
-    (v_boq2, v_p2, 1, 'C-02', 'Concrete P2', 'm3', 100, 500);
+  INSERT INTO public.boq_items (
+    id, project_id, item_code, specialty, version_number, title, description,
+    unit, contract_qty, contract_unit_price, budget_unit_cost
+  ) VALUES
+    (v_boq1, v_p1, 'C-01', 'civil', 1, 'Concrete P1', 'Concrete works P1', 'm3', 100, 500, 400),
+    (v_boq2, v_p2, 'C-02', 'civil', 1, 'Concrete P2', 'Concrete works P2', 'm3', 100, 500, 400);
 
-  INSERT INTO public.change_orders (id, project_id, co_number, description, status, created_by)
-  VALUES
-    (v_co1, v_p1, 'CO-P8-1-' || substr(v_co1::text, 1, 6), 'CO P1', 'draft', v_admin),
-    (v_co2, v_p2, 'CO-P8-2-' || substr(v_co2::text, 1, 6), 'CO P2', 'draft', v_admin);
+  INSERT INTO public.change_orders (
+    id, project_id, co_number, description, schedule_impact_days, status, created_by
+  ) VALUES
+    (v_co1, v_p1, 'CO-P8-1-' || substr(v_co1::text, 1, 6), 'CO P1', 0, 'draft', v_admin),
+    (v_co2, v_p2, 'CO-P8-2-' || substr(v_co2::text, 1, 6), 'CO P2', 0, 'draft', v_admin);
 
   -- --------------------------------------------------------------------------
   -- Test 1 & 2: IPC Evidence Gate (no file, pending, deleted, wrong cat, valid)
