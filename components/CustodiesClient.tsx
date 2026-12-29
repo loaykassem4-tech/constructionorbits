@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -8,6 +10,7 @@ import {
   CheckCircle2,
   Loader2,
   Plus,
+  Printer,
   Receipt,
   Wallet,
 } from "lucide-react";
@@ -819,13 +822,14 @@ export function CustodiesClient({
                 <th className="px-4 py-3">الرد للشركة</th>
                 <th className="px-4 py-3">التعويضات</th>
                 <th className="px-4 py-3">الرصيد المتبقي</th>
+                <th className="px-4 py-3 print:hidden">طباعة</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {holders.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-8 text-center text-xs text-muted-foreground"
                   >
                     لا يوجد مشرفو عُهَد مسجلون حالياً.
@@ -871,6 +875,15 @@ export function CustodiesClient({
                           </span>
                         ) : null}
                       </div>
+                    </td>
+                    <td className="px-4 py-3 print:hidden">
+                      <Link
+                        href={`/print/custody/${h.custody_holder_id}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>تصفية A4</span>
+                      </Link>
                     </td>
                   </tr>
                 ))

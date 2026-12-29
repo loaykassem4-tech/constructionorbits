@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +14,7 @@ import {
   FolderTree,
   History,
   Loader2,
+  Printer,
   Search,
   Upload,
   X,
@@ -840,6 +842,15 @@ export function P6SchedulePanel({
                   });
                 }}
               />
+              {!isPreviewMode && activeBatch ? (
+                <Link
+                  href={`/print/schedule/${projectId}?filter=${encodeURIComponent(filter)}&wbs=${encodeURIComponent(wbsFilter)}&q=${encodeURIComponent(search)}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted print:hidden"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>{locale === "en" ? "Print A4" : "طباعة A4"}</span>
+                </Link>
+              ) : null}
             </div>
           </div>
 

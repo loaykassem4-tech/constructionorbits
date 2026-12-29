@@ -338,3 +338,79 @@ export function tExport(
 ): string {
   return EXPORT_MESSAGES[key][locale];
 }
+
+export const PRINT_MESSAGES = {
+  back: {
+    ar: "العودة",
+    en: "Back",
+  },
+  print_button: {
+    ar: "طباعة التقرير (A4)",
+    en: "Print Report (A4)",
+  },
+  orientation_portrait: {
+    ar: "A4 عمودي (Portrait)",
+    en: "A4 Portrait",
+  },
+  orientation_landscape: {
+    ar: "A4 أفقي (Landscape)",
+    en: "A4 Landscape",
+  },
+  printed_at: {
+    ar: "تاريخ الطباعة",
+    en: "Printed at",
+  },
+  signature_line: {
+    ar: "التوقيع / التاريخ",
+    en: "Signature / Date",
+  },
+  calendar_note: {
+    ar: "التقويم الميلادي • أرقام لاتينية • توقيت الرياض",
+    en: "Gregorian calendar • Latin numerals • Asia/Riyadh",
+  },
+  due_to_supervisor: {
+    ar: "مستحق للمشرف للتعويض",
+    en: "Due to Supervisor for Reimbursement",
+  },
+  pending_or_engine: {
+    ar: "غير متاح (بانتظار محرك التحسين Optimization Engine)",
+    en: "N/A (Pending Optimization Engine)",
+  },
+  vat_basis_net: {
+    ar: "صافي (غير شامل ضريبة القيمة المضافة)",
+    en: "Net (excluding VAT)",
+  },
+  scope_parent_rollup: {
+    ar: "تجميع المشروع الرئيسي والمشاريع الفرعية (Parent Roll-up)",
+    en: "Parent Roll-up",
+  },
+  scope_single_project: {
+    ar: "مشروع مفرد (Single Project)",
+    en: "Single Project",
+  },
+  print_custody_settlement: {
+    ar: "كشف تصفية العهدة",
+    en: "Custody Settlement",
+  },
+  print_profitability: {
+    ar: "تقرير الربحية والمخاطر",
+    en: "Profitability & Risk",
+  },
+  print_payroll: {
+    ar: "طباعة كشف الأجور",
+    en: "Print Payroll",
+  },
+  print_schedule: {
+    ar: "طباعة الجدول الزمني",
+    en: "Print Schedule",
+  },
+} as const;
+
+export type PrintMessageKey = keyof typeof PRINT_MESSAGES;
+
+export function tPrint(
+  key: PrintMessageKey,
+  locale: Locale = DEFAULT_LOCALE
+): string {
+  return PRINT_MESSAGES[key][locale];
+}

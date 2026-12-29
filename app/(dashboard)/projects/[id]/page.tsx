@@ -12,6 +12,7 @@ import {
   Layers,
   MapPin,
   Package,
+  Printer,
   ReceiptText,
   Wallet,
 } from "lucide-react";
@@ -203,6 +204,13 @@ export default async function ProjectDetailPage({
         >
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى المشاريع والرقابة</span>
+        </Link>
+        <Link
+          href={`/print/profitability/${project.id}`}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-muted print:hidden"
+        >
+          <Printer className="h-3.5 w-3.5" />
+          <span>تقرير الربحية والمخاطر (A4)</span>
         </Link>
         {parentProject ? (
           <Link

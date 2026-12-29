@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -9,6 +10,7 @@ import {
   HardHat,
   Loader2,
   Plus,
+  Printer,
   RotateCcw,
   Users,
 } from "lucide-react";
@@ -983,28 +985,37 @@ export function WorkforceClient({
                               : "مسودة"}
                         </td>
                         <td className="px-4 py-3">
-                          {canWrite && s.status === "draft" ? (
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => handleApproveSheet(s.id)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {canWrite && s.status === "draft" ? (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => handleApproveSheet(s.id)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>اعتماد وترحيل</span>
+                              </button>
+                            ) : null}
+                            {canWrite && s.status === "approved" ? (
+                              <button
+                                type="button"
+                                disabled={isPending}
+                                onClick={() => handleReverseSheet(s.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                <span>قيد عكسي</span>
+                              </button>
+                            ) : null}
+                            <Link
+                              href={`/print/payroll/${s.id}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted print:hidden"
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              <span>اعتماد وترحيل</span>
-                            </button>
-                          ) : null}
-                          {canWrite && s.status === "approved" ? (
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => handleReverseSheet(s.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-danger/40 px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/10"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              <span>قيد عكسي</span>
-                            </button>
-                          ) : null}
+                              <Printer className="h-3.5 w-3.5" />
+                              <span>A4</span>
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))
