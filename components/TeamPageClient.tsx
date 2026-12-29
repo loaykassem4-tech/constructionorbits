@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardList, Info, Languages, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Award, ClipboardList, Info, Languages, ShieldCheck } from "lucide-react";
 import { RoleMatrixPanel } from "@/components/RoleMatrixPanel";
 import { TaskBoardClient } from "@/components/TaskBoardClient";
 import { tTeam, type Locale } from "@/lib/i18n";
@@ -36,14 +37,23 @@ export function TeamPageClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setLocale((prev) => (prev === "ar" ? "en" : "ar"))}
-          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted sm:self-auto"
-        >
-          <Languages className="h-4 w-4 text-primary dark:text-accent" />
-          <span>{tTeam("lang_toggle", locale)}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/team/reviews"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+          >
+            <Award className="h-4 w-4 text-primary dark:text-accent" />
+            <span>{isRtl ? "تقييمات الأداء" : "Performance Reviews"}</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setLocale((prev) => (prev === "ar" ? "en" : "ar"))}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+          >
+            <Languages className="h-4 w-4 text-primary dark:text-accent" />
+            <span>{tTeam("lang_toggle", locale)}</span>
+          </button>
+        </div>
       </div>
 
       {data.migrationPending ? (
