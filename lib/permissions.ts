@@ -32,6 +32,19 @@ export const ROLE_LABELS_AR: Record<UserRole, string> = {
   procurement: "المشتريات",
 };
 
+export const ROLE_LABELS_EN: Record<UserRole, string> = {
+  admin: "Admin",
+  pm: "Project Manager",
+  tech_office: "Technical Office",
+  site_engineer: "Site Engineer",
+  finance: "Finance",
+  procurement: "Procurement",
+};
+
+export function getRoleLabel(role: UserRole, locale: "ar" | "en" = "ar"): string {
+  return locale === "en" ? ROLE_LABELS_EN[role] : ROLE_LABELS_AR[role];
+}
+
 export const ROLE_BADGE_CLASSES: Record<UserRole, string> = {
   admin:
     "bg-amber-100 text-amber-950 ring-1 ring-inset ring-accent-gold/60 dark:bg-accent-gold/15 dark:text-amber-200 dark:ring-accent-gold/40",
@@ -480,6 +493,28 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     requiredPermission: "users:manage",
   },
 ] as const;
+
+export const SIDEBAR_NAV_LABELS_EN: Record<NavItemDefinition["href"], string> = {
+  "/": "Overview",
+  "/projects": "Projects & Controls",
+  "/workforce": "Workforce & Payroll",
+  "/custodies": "Custodies & Cash",
+  "/materials": "Material Price Catalog",
+  "/quotes": "Quote Reviews",
+  "/daily-logs": "Daily Site Logs",
+  "/inspections": "Inspections (WIR/MIR)",
+  "/delays": "Delays & EOT",
+  "/team": "Team & Tasks",
+  "/assistant": "AI Assistant",
+  "/users": "Users & Access",
+};
+
+export function getNavItemLabel(
+  item: Pick<NavItemDefinition, "href" | "label">,
+  locale: "ar" | "en" = "ar"
+): string {
+  return locale === "en" ? SIDEBAR_NAV_LABELS_EN[item.href] : item.label;
+}
 
 export function getPermittedNavItems(
   role: UserRole

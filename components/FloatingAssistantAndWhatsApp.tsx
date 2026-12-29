@@ -15,12 +15,12 @@ import {
   User,
   X,
 } from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
 import {
   COPILOT_COPY,
   getCopilotQuickPrompts,
   MAX_ASSISTANT_QUESTION_LENGTH,
 } from "@/lib/assistant-prompts";
-import type { Locale } from "@/lib/i18n";
 import type { UserRole } from "@/lib/permissions";
 import { WHATSAPP_URL } from "@/lib/whatsapp";
 
@@ -54,8 +54,8 @@ function FloatingAssistantAndWhatsAppInner({
   canUseAssistant: boolean;
   isConfigured: boolean;
 }) {
+  const { locale, isRtl, toggleLocale: toggleGlobalLocale } = useLanguage();
   const [open, setOpen] = useState(false);
-  const [locale, setLocale] = useState<Locale>("ar");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -69,7 +69,6 @@ function FloatingAssistantAndWhatsAppInner({
   const messageCounterRef = useRef(0);
   const inFlightRef = useRef(false);
 
-  const isRtl = locale === "ar";
   const quickPrompts = getCopilotQuickPrompts(userRole, locale, canUseAssistant);
 
   const scrollToBottom = useCallback(() => {
@@ -204,7 +203,7 @@ function FloatingAssistantAndWhatsAppInner({
   };
 
   const toggleLocale = () => {
-    setLocale((prev) => (prev === "ar" ? "en" : "ar"));
+    toggleGlobalLocale();
     setError(null);
   };
 
@@ -217,7 +216,7 @@ function FloatingAssistantAndWhatsAppInner({
           aria-modal="false"
           dir={isRtl ? "rtl" : "ltr"}
           aria-label={COPILOT_COPY.title[locale]}
-          className="fixed inset-2 z-50 flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-2xl sm:inset-auto sm:bottom-24 sm:left-5 sm:h-[580px] sm:max-h-[calc(100vh-8rem)] sm:w-[420px]"
+          className="fixed inset-2 z-50 flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-2xl sm:inset-auto sm:bottom-24 sm:end-5 sm:h-[580px] sm:max-h-[calc(100vh-8rem)] sm:w-[420px]"
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-border bg-sidebar px-4 py-3.5 text-sidebar-foreground">
@@ -454,8 +453,8 @@ function FloatingAssistantAndWhatsAppInner({
         </div>
       ) : null}
 
-      {/* Floating Action Buttons Stack (Bottom-Left) */}
-      <div className="fixed bottom-4 left-4 z-40 flex flex-col items-center gap-3 sm:bottom-5 sm:left-5">
+      {/* Floating Action Buttons Stack (Bottom-End: left in RTL, right in LTR) */}
+      <div className="fixed bottom-4 end-4 z-40 flex flex-col items-center gap-3 sm:bottom-5 sm:end-5">
         {/* Hide Copilot FAB completely for unauthorized roles (site_engineer, procurement, etc.) */}
         {canUseAssistant ? (
           <button

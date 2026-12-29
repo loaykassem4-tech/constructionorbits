@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Award, ClipboardList, Info, Languages, ShieldCheck } from "lucide-react";
+import { Award, ClipboardList, Info, ShieldCheck } from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
 import { RoleMatrixPanel } from "@/components/RoleMatrixPanel";
 import { TaskBoardClient } from "@/components/TaskBoardClient";
-import { tTeam, type Locale } from "@/lib/i18n";
+import { tTeam } from "@/lib/i18n";
 import type { UserRole } from "@/lib/permissions";
 import type { TeamPageData } from "@/lib/team-data";
 
@@ -21,9 +22,8 @@ export function TeamPageClient({
   data: TeamPageData;
 }) {
   const canViewGovernance = callerRole === "admin" || callerRole === "pm";
-  const [locale, setLocale] = useState<Locale>("ar");
+  const { locale, isRtl } = useLanguage();
   const [tab, setTab] = useState<"tasks" | "governance">("tasks");
-  const isRtl = locale === "ar";
 
   return (
     <div className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
@@ -45,14 +45,6 @@ export function TeamPageClient({
             <Award className="h-4 w-4 text-primary dark:text-accent" />
             <span>{isRtl ? "تقييمات الأداء" : "Performance Reviews"}</span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setLocale((prev) => (prev === "ar" ? "en" : "ar"))}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
-          >
-            <Languages className="h-4 w-4 text-primary dark:text-accent" />
-            <span>{tTeam("lang_toggle", locale)}</span>
-          </button>
         </div>
       </div>
 

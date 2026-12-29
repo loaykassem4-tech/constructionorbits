@@ -4,15 +4,20 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { WorkforceClient } from "@/components/WorkforceClient";
 import { requirePermission } from "@/lib/auth";
 import { getWorkforceDashboardData } from "@/lib/data";
+import { getServerLocale } from "@/lib/i18n-server";
 import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export default async function WorkforcePage() {
   // Strictly restricted to admin, pm, finance (redirects site_engineer, 403 for tech_office/procurement)
-  const user = await requirePermission("workforce:read", {
-    nextPath: "/workforce",
-  });
+  const [user, locale] = await Promise.all([
+    requirePermission("workforce:read", {
+      nextPath: "/workforce",
+    }),
+    getServerLocale(),
+  ]);
+  const isEn = locale === "en";
 
   const canWrite = hasPermission(user.role, "workforce:write");
   const data = await getWorkforceDashboardData(user);
@@ -21,12 +26,12 @@ export default async function WorkforcePage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          العمالة والرواتب المحمّلة
+          {isEn ? "Workforce & Loaded Payroll" : "العمالة والرواتب المحمّلة"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          إدارة سجل العمالة المؤقتة والدائمة وحساب التكلفة المحمّلة (12÷11)
-          وترحيل إجماليات الأجور للمشاريع بخصوصية تامة وبدون أسماء فردية في
-          التكاليف الفعلية.
+          {isEn
+            ? "Manage temporary and permanent workforce, compute loaded rates (12/11), and post aggregate payroll totals to projects without exposing individual names in actual costs."
+            : "إدارة سجل العمالة المؤقتة والدائمة وحساب التكلفة المحمّلة (12÷11) وترحيل إجماليات الأجور للمشاريع بخصوصية تامة وبدون أسماء فردية في التكاليف الفعلية."}
         </p>
       </div>
 

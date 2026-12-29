@@ -18,6 +18,8 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
+import { LocalizedFileInput } from "@/components/LocalizedFileInput";
 import {
   ATTACHMENT_CATEGORY_BADGE_CLASSES,
   ATTACHMENT_CATEGORY_LABELS_AR,
@@ -149,8 +151,11 @@ export function EntityAttachmentsPanel({
   currentUserId,
   userRole,
   canUpload,
-  title = "المرفقات والأدلة",
+  title,
 }: EntityAttachmentsPanelProps) {
+  const { locale, isRtl } = useLanguage();
+  const resolvedTitle =
+    title ?? (locale === "en" ? "Attachments & Evidence" : "المرفقات والأدلة");
   const allowedCategories = getCategoriesForEntity(entityType, userRole);
   const initialCategory = allowedCategories.includes(defaultCategory)
     ? defaultCategory
@@ -483,24 +488,32 @@ export function EntityAttachmentsPanel({
 
   return (
     <section
-      dir="rtl"
+      dir={isRtl ? "rtl" : "ltr"}
       className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-border dark:bg-card sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Paperclip className="h-4 w-4 text-sky-700 dark:text-accent" />
           <h3 className="text-sm font-bold text-slate-900 dark:text-foreground">
-            {title} ({items.length})
+            {resolvedTitle} ({items.length})
           </h3>
           {lockMode === "locked" ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800 ring-1 ring-inset ring-red-200 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30">
               <Lock className="h-3 w-3" />
-              <span>مقفل ({entityStatus ?? "—"})</span>
+              <span>
+                {isRtl
+                  ? `مقفل (${entityStatus ?? "—"})`
+                  : `Locked (${entityStatus ?? "—"})`}
+              </span>
             </span>
           ) : lockMode === "add_only" ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
               <Lock className="h-3 w-3" />
-              <span>إضافة فقط — لا يمكن الحذف أو الاستبدال</span>
+              <span>
+                {isRtl
+                  ? "إضافة فقط — لا يمكن الحذف أو الاستبدال"
+                  : "Add only — cannot delete or replace"}
+              </span>
             </span>
           ) : null}
         </div>
@@ -511,7 +524,7 @@ export function EntityAttachmentsPanel({
           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-border dark:text-muted-foreground dark:hover:bg-muted"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>تحديث</span>
+          <span>{isRtl ? "تحديث" : "Refresh"}</span>
         </button>
       </div>
 
@@ -571,7 +584,7 @@ export function EntityAttachmentsPanel({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-foreground">
-                تصنيف المرفق
+                {isRtl ? "تصنيف المرفق" : "Attachment Category"}
               </label>
               <select
                 value={category}
@@ -589,16 +602,17 @@ export function EntityAttachmentsPanel({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-foreground">
-                الملف (حتى {DEFAULT_ATTACHMENTS_MAX_MB} ميجابايت)
+                {isRtl
+                  ? `الملف (حتى ${DEFAULT_ATTACHMENTS_MAX_MB} ميجابايت)`
+                  : `File (up to ${DEFAULT_ATTACHMENTS_MAX_MB} MB)`}
               </label>
-              <input
-                ref={fileInputRef}
-                type="file"
+              <LocalizedFileInput
+                inputRef={fileInputRef}
                 disabled={uploading}
                 accept=".png,.jpg,.jpeg,.webp,.pdf,.xlsx,image/png,image/jpeg,image/webp,application/pdf"
                 capture={enableCameraCapture ? "environment" : undefined}
-                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 file:me-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-800 hover:file:bg-sky-100 dark:border-border dark:bg-background dark:text-foreground"
+                selectedFileName={selectedFile?.name ?? null}
+                onChange={(file) => setSelectedFile(file)}
               />
             </div>
           </div>
@@ -606,7 +620,7 @@ export function EntityAttachmentsPanel({
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
             <div className="flex-1">
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-foreground">
-                ملاحظة (اختياري)
+                {isRtl ? "ملاحظة (اختياري)" : "Note (optional)"}
               </label>
               <input
                 type="text"
@@ -614,7 +628,11 @@ export function EntityAttachmentsPanel({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 disabled={uploading}
-                placeholder="وصف مختصر للدليل أو رقم الفاتورة..."
+                placeholder={
+                  isRtl
+                    ? "وصف مختصر للدليل أو رقم الفاتورة..."
+                    : "Short description or invoice number..."
+                }
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-border dark:bg-background dark:text-foreground"
               />
             </div>
@@ -629,11 +647,21 @@ export function EntityAttachmentsPanel({
               ) : (
                 <Upload className="h-3.5 w-3.5" />
               )}
-              <span>{uploading ? "جاري الرفع..." : "رفع المرفق"}</span>
+              <span>
+                {uploading
+                  ? isRtl
+                    ? "جاري الرفع..."
+                    : "Uploading..."
+                  : isRtl
+                    ? "رفع المرفق"
+                    : "Upload Attachment"}
+              </span>
             </button>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-muted-foreground">
-            الصيغ المدعومة فقط: PDF، JPEG، PNG، WebP، XLSX. يتم ضغط صور الموبايل الكبيرة تلقائياً قبل الرفع (لا يتم ضغط PDF أو XLSX).
+            {isRtl
+              ? "الصيغ المدعومة فقط: PDF، JPEG، PNG، WebP، XLSX. يتم ضغط صور الموبايل الكبيرة تلقائياً قبل الرفع (لا يتم ضغط PDF أو XLSX)."
+              : "Supported formats only: PDF, JPEG, PNG, WebP, XLSX. Large mobile images are compressed automatically before upload."}
           </p>
         </form>
       ) : null}

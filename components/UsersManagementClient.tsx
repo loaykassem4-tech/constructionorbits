@@ -16,9 +16,10 @@ import {
   inviteUserAction,
   setUserActiveStatusAction,
 } from "@/app/(dashboard)/users/actions";
+import { useLanguage } from "@/components/LanguageProvider";
 import { formatRiyadhDateTime } from "@/lib/format";
 import {
-  ROLE_LABELS_AR,
+  getRoleLabel,
   USER_ROLES,
   type UserRole,
 } from "@/lib/permissions";
@@ -34,6 +35,7 @@ export function UsersManagementClient({
   activeAdminCount: number;
 }) {
   const router = useRouter();
+  const { locale, isRtl } = useLanguage();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteFullName, setInviteFullName] = useState("");
@@ -140,11 +142,12 @@ export function UsersManagementClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            إدارة المستخدمين والصلاحيات
+            {isRtl ? "إدارة المستخدمين والصلاحيات" : "Users & Access Management"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            دعوة أعضاء الفريق وتحديد الأدوار الوظيفية وتفعيل أو إيقاف الحسابات مع
-            تسجيل كافة التغييرات في سجل التدقيق.
+            {isRtl
+              ? "دعوة أعضاء الفريق وتحديد الأدوار الوظيفية وتفعيل أو إيقاف الحسابات مع تسجيل كافة التغييرات في سجل التدقيق."
+              : "Invite team members, assign roles, and activate or deactivate accounts with full audit logging."}
           </p>
         </div>
 
@@ -157,7 +160,7 @@ export function UsersManagementClient({
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary-hover"
         >
           <UserPlus className="h-4 w-4" />
-          <span>دعوة مستخدم جديد</span>
+          <span>{isRtl ? "دعوة مستخدم جديد" : "Invite New User"}</span>
         </button>
       </div>
 
@@ -191,14 +194,28 @@ export function UsersManagementClient({
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-right text-sm">
+          <table
+            className={`w-full min-w-[820px] border-collapse text-sm ${
+              isRtl ? "text-right" : "text-left"
+            }`}
+          >
             <thead>
               <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
-                <th className="px-4 py-3.5">الاسم والبريد الإلكتروني</th>
-                <th className="whitespace-nowrap px-4 py-3.5">الدور الوظيفي</th>
-                <th className="whitespace-nowrap px-4 py-3.5">الحالة</th>
-                <th className="whitespace-nowrap px-4 py-3.5">آخر تسجيل دخول</th>
-                <th className="whitespace-nowrap px-4 py-3.5">الإجراءات</th>
+                <th className="px-4 py-3.5">
+                  {isRtl ? "الاسم والبريد الإلكتروني" : "Name & Email"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isRtl ? "الدور الوظيفي" : "Role"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isRtl ? "الحالة" : "Status"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isRtl ? "آخر تسجيل دخول" : "Last Sign-In"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isRtl ? "الإجراءات" : "Actions"}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -249,7 +266,7 @@ export function UsersManagementClient({
                         ) : null}
                         {USER_ROLES.map((roleKey) => (
                           <option key={roleKey} value={roleKey}>
-                            {ROLE_LABELS_AR[roleKey]}
+                            {getRoleLabel(roleKey, locale)}
                           </option>
                         ))}
                       </select>
@@ -429,7 +446,7 @@ export function UsersManagementClient({
                 >
                   {USER_ROLES.map((roleKey) => (
                     <option key={roleKey} value={roleKey}>
-                      {ROLE_LABELS_AR[roleKey]}
+                      {getRoleLabel(roleKey, locale)}
                     </option>
                   ))}
                 </select>

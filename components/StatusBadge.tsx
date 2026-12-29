@@ -11,9 +11,16 @@ import {
   getProjectStatusMeta,
   getReviewStatusMeta,
 } from "@/lib/format";
+import type { Locale } from "@/lib/i18n";
 
-export function LogStatusBadge({ status }: { status: string | null | undefined }) {
-  const meta = getLogStatusMeta(status);
+export function LogStatusBadge({
+  status,
+  locale = "ar",
+}: {
+  status: string | null | undefined;
+  locale?: Locale;
+}) {
+  const meta = getLogStatusMeta(status, locale);
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}
@@ -29,10 +36,12 @@ export function LogStatusBadge({ status }: { status: string | null | undefined }
 
 export function ReviewStatusBadge({
   status,
+  locale = "ar",
 }: {
   status: string | null | undefined;
+  locale?: Locale;
 }) {
-  const meta = getReviewStatusMeta(status);
+  const meta = getReviewStatusMeta(status, locale);
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}
@@ -48,10 +57,12 @@ export function ReviewStatusBadge({
 
 export function ProjectStatusBadge({
   status,
+  locale = "ar",
 }: {
   status: string | null | undefined;
+  locale?: Locale;
 }) {
-  const meta = getProjectStatusMeta(status);
+  const meta = getProjectStatusMeta(status, locale);
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badgeClass}`}

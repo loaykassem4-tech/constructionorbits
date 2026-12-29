@@ -11,6 +11,7 @@ import {
   Percent,
   X,
 } from "lucide-react";
+import { useLanguage } from "@/components/LanguageProvider";
 import { formatRiyadhDateTime, formatSAR } from "@/lib/format";
 import type { QuoteAuditReport } from "@/lib/types";
 import { EmptyState } from "./EmptyState";
@@ -206,6 +207,7 @@ export function QuotesTableDrawer({
 }: {
   reports: QuoteAuditReport[];
 }) {
+  const { locale, isRtl } = useLanguage();
   const [selectedReport, setSelectedReport] = useState<QuoteAuditReport | null>(
     null
   );
@@ -214,8 +216,16 @@ export function QuotesTableDrawer({
     return (
       <EmptyState
         icon={FileSpreadsheet}
-        title="لا توجد تقارير مراجعة لعروض الأسعار بعد"
-        description="ستظهر هنا تقارير التدقيق الحسابي والفني فور إنشاء مراجعة جديدة لعرض سعر."
+        title={
+          isRtl
+            ? "لا توجد تقارير مراجعة لعروض الأسعار بعد"
+            : "No quote review reports yet"
+        }
+        description={
+          isRtl
+            ? "ستظهر هنا تقارير التدقيق الحسابي والفني فور إنشاء مراجعة جديدة لعرض سعر."
+            : "Arithmetic and technical audit reports will appear here once a new quote review is submitted."
+        }
       />
     );
   }
@@ -229,20 +239,30 @@ export function QuotesTableDrawer({
       {/* Desktop Table */}
       <div className="hidden overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:block">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-right text-sm">
+          <table
+            className={`w-full border-collapse text-sm ${
+              isRtl ? "text-right" : "text-left"
+            }`}
+          >
             <thead>
               <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
-                <th className="px-4 py-3.5">مرجع عرض السعر</th>
-                <th className="whitespace-nowrap px-4 py-3.5">تاريخ المراجعة</th>
-                <th className="whitespace-nowrap px-4 py-3.5">حالة المراجعة</th>
-                <th className="whitespace-nowrap px-4 py-3.5">
-                  أخطاء حسابية مؤكدة
+                <th className="px-4 py-3.5">
+                  {isRtl ? "مرجع عرض السعر" : "Quote Reference"}
                 </th>
                 <th className="whitespace-nowrap px-4 py-3.5">
-                  تعارضات وملاحظات فنية
+                  {isRtl ? "تاريخ المراجعة" : "Review Date"}
                 </th>
                 <th className="whitespace-nowrap px-4 py-3.5">
-                  توصيات التحسين
+                  {isRtl ? "حالة المراجعة" : "Review Status"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isRtl ? "أخطاء حسابية مؤكدة" : "Confirmed Math Errors"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isRtl ? "تعارضات وملاحظات فنية" : "Conflicts & Technical Notes"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isRtl ? "توصيات التحسين" : "Improvement Notes"}
                 </th>
                 <th className="px-4 py-3.5" />
               </tr>
@@ -273,11 +293,13 @@ export function QuotesTableDrawer({
                       {formatRiyadhDateTime(report.created_at)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4">
-                      <ReviewStatusBadge status={report.review_status} />
+                      <ReviewStatusBadge status={report.review_status} locale={locale} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 tabular-nums">
                       {mathCount === null ? (
-                        <span className="text-muted-foreground">غير متوفر</span>
+                        <span className="text-muted-foreground">
+                          {isRtl ? "غير متوفر" : "N/A"}
+                        </span>
                       ) : mathCount > 0 ? (
                         <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30">
                           {mathCount}
@@ -288,7 +310,9 @@ export function QuotesTableDrawer({
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 tabular-nums">
                       {conflictsCount === null ? (
-                        <span className="text-muted-foreground">غير متوفر</span>
+                        <span className="text-muted-foreground">
+                          {isRtl ? "غير متوفر" : "N/A"}
+                        </span>
                       ) : conflictsCount > 0 ? (
                         <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
                           {conflictsCount}
@@ -299,15 +323,17 @@ export function QuotesTableDrawer({
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-foreground tabular-nums">
                       {notesCount === null ? (
-                        <span className="text-muted-foreground">غير متوفر</span>
+                        <span className="text-muted-foreground">
+                          {isRtl ? "غير متوفر" : "N/A"}
+                        </span>
                       ) : (
                         notesCount
                       )}
                     </td>
-                    <td className="px-4 py-4 text-left">
+                    <td className={`px-4 py-4 ${isRtl ? "text-left" : "text-right"}`}>
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary dark:text-accent">
-                        عرض التقرير
-                        <ChevronLeft className="h-4 w-4" />
+                        {isRtl ? "عرض التقرير" : "View Report"}
+                        <ChevronLeft className={`h-4 w-4 ${isRtl ? "" : "rotate-180"}`} />
                       </span>
                     </td>
                   </tr>
@@ -339,16 +365,16 @@ export function QuotesTableDrawer({
                     {formatRiyadhDateTime(report.created_at)}
                   </p>
                 </div>
-                <ReviewStatusBadge status={report.review_status} />
+                <ReviewStatusBadge status={report.review_status} locale={locale} />
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
                 <span className="rounded-lg bg-muted px-2.5 py-1 text-foreground tabular-nums">
-                  أخطاء حسابية:{" "}
-                  {mathCount === null ? "غير متوفر" : mathCount}
+                  {isRtl ? "أخطاء حسابية: " : "Math Errors: "}
+                  {mathCount === null ? (isRtl ? "غير متوفر" : "N/A") : mathCount}
                 </span>
                 <span className="rounded-lg bg-muted px-2.5 py-1 text-foreground tabular-nums">
-                  تعارضات فنية:{" "}
-                  {conflictsCount === null ? "غير متوفر" : conflictsCount}
+                  {isRtl ? "تعارضات فنية: " : "Conflicts: "}
+                  {conflictsCount === null ? (isRtl ? "غير متوفر" : "N/A") : conflictsCount}
                 </span>
               </div>
             </button>
@@ -378,25 +404,26 @@ export function QuotesTableDrawer({
                     id="quote-drawer-title"
                     className="text-lg font-bold text-foreground"
                   >
-                    تقرير مراجعة عرض السعر
+                    {isRtl ? "تقرير مراجعة عرض السعر" : "Quote Review Report"}
                   </h2>
-                  <ReviewStatusBadge status={selectedReport.review_status} />
+                  <ReviewStatusBadge status={selectedReport.review_status} locale={locale} />
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  المرجع:{" "}
+                  {isRtl ? "المرجع: " : "Ref: "}
                   <span className="font-semibold text-foreground">
-                    {selectedReport.quote_number_ref || "غير متوفر"}
+                    {selectedReport.quote_number_ref || (isRtl ? "غير متوفر" : "N/A")}
                   </span>
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  تاريخ التدقيق: {formatRiyadhDateTime(selectedReport.created_at)}
+                  {isRtl ? "تاريخ التدقيق: " : "Audit Date: "}
+                  {formatRiyadhDateTime(selectedReport.created_at)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedReport(null)}
                 className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="إغلاق التقرير"
+                aria-label={isRtl ? "إغلاق التقرير" : "Close report"}
               >
                 <X className="h-5 w-5" />
               </button>

@@ -240,14 +240,18 @@ export function getEvmIndexBadgeMeta(
   };
 }
 
-export function getProjectStatusMeta(status: string | null | undefined): {
+export function getProjectStatusMeta(
+  status: string | null | undefined,
+  locale: "ar" | "en" = "ar"
+): {
   label: string;
   badgeClass: string;
   dotClass: string;
 } {
+  const isEn = locale === "en";
   if (!status) {
     return {
-      label: "غير محدد",
+      label: isEn ? "Unspecified" : "غير محدد",
       badgeClass:
         "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
       dotClass: "bg-slate-500 dark:bg-slate-400",
@@ -260,7 +264,7 @@ export function getProjectStatusMeta(status: string | null | undefined): {
     case "in_progress":
     case "ongoing":
       return {
-        label: "نشط",
+        label: isEn ? "Active" : "نشط",
         badgeClass:
           "bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
         dotClass: "bg-emerald-600 dark:bg-emerald-400",
@@ -268,7 +272,7 @@ export function getProjectStatusMeta(status: string | null | undefined): {
     case "completed":
     case "closed":
       return {
-        label: "مكتمل",
+        label: isEn ? "Completed" : "مكتمل",
         badgeClass:
           "bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-300 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
         dotClass: "bg-sky-600 dark:bg-sky-400",
@@ -280,10 +284,16 @@ export function getProjectStatusMeta(status: string | null | undefined): {
       return {
         label:
           normalized === "planning"
-            ? "قيد التخطيط"
+            ? isEn
+              ? "Planning"
+              : "قيد التخطيط"
             : normalized === "draft"
-              ? "مسودة"
-              : "معلّق",
+              ? isEn
+                ? "Draft"
+                : "مسودة"
+              : isEn
+                ? "On Hold"
+                : "معلّق",
         badgeClass:
           "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
         dotClass: "bg-amber-600 dark:bg-amber-400",
@@ -295,8 +305,12 @@ export function getProjectStatusMeta(status: string | null | undefined): {
       return {
         label:
           normalized === "cancelled" || normalized === "canceled"
-            ? "ملغي"
-            : "متأخر",
+            ? isEn
+              ? "Cancelled"
+              : "ملغي"
+            : isEn
+              ? "Delayed"
+              : "متأخر",
         badgeClass:
           "bg-red-50 text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30",
         dotClass: "bg-red-600 dark:bg-red-400",
@@ -311,15 +325,19 @@ export function getProjectStatusMeta(status: string | null | undefined): {
   }
 }
 
-export function getLogStatusMeta(status: string | null | undefined): {
+export function getLogStatusMeta(
+  status: string | null | undefined,
+  locale: "ar" | "en" = "ar"
+): {
   label: string;
   badgeClass: string;
   dotClass: string;
 } {
+  const isEn = locale === "en";
   switch (status) {
     case "draft":
       return {
-        label: "مسودة",
+        label: isEn ? "Draft" : "مسودة",
         badgeClass:
           "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
         dotClass: "bg-slate-500 dark:bg-slate-400",
@@ -327,28 +345,28 @@ export function getLogStatusMeta(status: string | null | undefined): {
     case "submitted":
     case "pending_approval":
       return {
-        label: "مقدّم للاعتماد",
+        label: isEn ? "Pending Approval" : "مقدّم للاعتماد",
         badgeClass:
           "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
         dotClass: "bg-amber-600 dark:bg-amber-400",
       };
     case "approved":
       return {
-        label: "معتمد",
+        label: isEn ? "Approved" : "معتمد",
         badgeClass:
           "bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
         dotClass: "bg-emerald-600 dark:bg-emerald-400",
       };
     case "rejected":
       return {
-        label: "مرفوض",
+        label: isEn ? "Rejected" : "مرفوض",
         badgeClass:
           "bg-red-50 text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30",
         dotClass: "bg-red-600 dark:bg-red-400",
       };
     default:
       return {
-        label: status || "غير محدد",
+        label: status || (isEn ? "Unspecified" : "غير محدد"),
         badgeClass:
           "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
         dotClass: "bg-slate-500 dark:bg-slate-400",
@@ -356,14 +374,18 @@ export function getLogStatusMeta(status: string | null | undefined): {
   }
 }
 
-export function getReviewStatusMeta(status: string | null | undefined): {
+export function getReviewStatusMeta(
+  status: string | null | undefined,
+  locale: "ar" | "en" = "ar"
+): {
   label: string;
   badgeClass: string;
   dotClass: string;
 } {
+  const isEn = locale === "en";
   if (!status) {
     return {
-      label: "غير متوفر",
+      label: isEn ? "N/A" : "غير متوفر",
       badgeClass:
         "bg-slate-100 text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-700/40 dark:text-slate-200 dark:ring-slate-600",
       dotClass: "bg-slate-500 dark:bg-slate-400",
@@ -374,11 +396,25 @@ export function getReviewStatusMeta(status: string | null | undefined): {
   if (
     normalized === "draft" ||
     normalized === "pending" ||
+    normalized === "pending_approval" ||
+    normalized === "submitted" ||
     normalized === "needs_review" ||
     normalized === "in_review"
   ) {
+    const label =
+      normalized === "draft"
+        ? isEn
+          ? "Draft"
+          : "مسودة"
+        : normalized === "pending_approval"
+          ? isEn
+            ? "Pending Approval"
+            : "بانتظار الاعتماد"
+          : isEn
+            ? "Pending Review"
+            : "بانتظار المراجعة";
     return {
-      label: normalized === "draft" ? "مسودة" : "بانتظار المراجعة",
+      label,
       badgeClass:
         "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
       dotClass: "bg-amber-600 dark:bg-amber-400",
@@ -391,7 +427,14 @@ export function getReviewStatusMeta(status: string | null | undefined): {
     normalized === "completed"
   ) {
     return {
-      label: normalized === "approved" ? "معتمد" : "تمت المراجعة",
+      label:
+        normalized === "approved"
+          ? isEn
+            ? "Approved"
+            : "معتمد"
+          : isEn
+            ? "Reviewed"
+            : "تمت المراجعة",
       badgeClass:
         "bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
       dotClass: "bg-emerald-600 dark:bg-emerald-400",
@@ -403,7 +446,14 @@ export function getReviewStatusMeta(status: string | null | undefined): {
     normalized === "flagged"
   ) {
     return {
-      label: normalized === "rejected" ? "مرفوض" : "يتطلب تصحيح",
+      label:
+        normalized === "rejected"
+          ? isEn
+            ? "Rejected"
+            : "مرفوض"
+          : isEn
+            ? "Needs Correction"
+            : "يتطلب تصحيح",
       badgeClass:
         "bg-red-50 text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30",
       dotClass: "bg-red-600 dark:bg-red-400",
@@ -418,17 +468,21 @@ export function getReviewStatusMeta(status: string | null | undefined): {
   };
 }
 
-export function getSourceChannelLabel(channel: string | null | undefined): string {
+export function getSourceChannelLabel(
+  channel: string | null | undefined,
+  locale: "ar" | "en" = "ar"
+): string {
+  const isEn = locale === "en";
   switch (channel) {
     case "whatsapp":
-      return "واتساب";
+      return isEn ? "WhatsApp" : "واتساب";
     case "webhook":
-      return "تكامل تلقائي";
+      return isEn ? "Automated Webhook" : "تكامل تلقائي";
     case "web":
-      return "بوابة الويب";
+      return isEn ? "Web Portal" : "بوابة الويب";
     case "manual":
-      return "إدخال يدوي";
+      return isEn ? "Manual Entry" : "إدخال يدوي";
     default:
-      return channel ? channel : "غير محدد";
+      return channel ? channel : isEn ? "Unspecified" : "غير محدد";
   }
 }

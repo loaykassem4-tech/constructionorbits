@@ -4,15 +4,20 @@ import { CustodiesClient } from "@/components/CustodiesClient";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { requirePermission } from "@/lib/auth";
 import { getCustodiesDashboardData } from "@/lib/data";
+import { getServerLocale } from "@/lib/i18n-server";
 import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export default async function CustodiesPage() {
   // Strictly restricted to admin, pm, finance
-  const user = await requirePermission("custodies:read", {
-    nextPath: "/custodies",
-  });
+  const [user, locale] = await Promise.all([
+    requirePermission("custodies:read", {
+      nextPath: "/custodies",
+    }),
+    getServerLocale(),
+  ]);
+  const isEn = locale === "en";
 
   const canWrite = hasPermission(user.role, "custodies:write");
   const data = await getCustodiesDashboardData(user);
@@ -21,11 +26,14 @@ export default async function CustodiesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          العُهَد وفصل مصدر الدفع
+          {isEn
+            ? "Custodies & Payment Source Separation"
+            : "العُهَد وفصل مصدر الدفع"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          إدارة العُهَد النقدية للمشرفين، تسجيل المصروفات الميدانية مع معالجة
-          الضريبة، وسداد كشوف الأجور المعتمدة كحركة كاش فقط بدون تكرار التكلفة.
+          {isEn
+            ? "Manage supervisor cash custodies, field expenses with VAT handling, and cash-only payroll settlements without double-counting cost."
+            : "إدارة العُهَد النقدية للمشرفين، تسجيل المصروفات الميدانية مع معالجة الضريبة، وسداد كشوف الأجور المعتمدة كحركة كاش فقط بدون تكرار التكلفة."}
         </p>
       </div>
 

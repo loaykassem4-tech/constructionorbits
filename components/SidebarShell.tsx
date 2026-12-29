@@ -24,12 +24,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { signOutAction } from "@/app/(auth)/actions";
+import { useLanguage } from "@/components/LanguageProvider";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BRAND_ASSETS, COMPANY_BRAND } from "@/lib/company-brand";
 import {
+  getNavItemLabel,
   getPermittedNavItems,
+  getRoleLabel,
   ROLE_BADGE_CLASSES,
-  ROLE_LABELS_AR,
   type NavItemDefinition,
   type UserRole,
 } from "@/lib/permissions";
@@ -105,19 +108,24 @@ export function SidebarShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const { locale, isRtl } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Keep /assistant route & lib/permissions.ts intact; replace sidebar entry with floating Copilot
   const permittedItems = getPermittedNavItems(user.role).filter(
     (item) => item.href !== "/assistant"
   );
-  const roleLabel = ROLE_LABELS_AR[user.role];
+  const roleLabel = getRoleLabel(user.role, locale);
   const roleBadgeClass = ROLE_BADGE_CLASSES[user.role];
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
   };
+
+  const tagline = isRtl
+    ? COMPANY_BRAND.taglineAr
+    : "Plan with precision, execute with excellence";
 
   const navContent = (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -134,7 +142,7 @@ export function SidebarShell({
               {COMPANY_BRAND.shortNameEn}
             </p>
             <p className="truncate text-[11px] font-medium text-muted-foreground">
-              {COMPANY_BRAND.taglineAr}
+              {tagline}
             </p>
           </div>
         </Link>
@@ -142,7 +150,7 @@ export function SidebarShell({
           type="button"
           onClick={() => setMobileOpen(false)}
           className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
-          aria-label="إغلاق القائمة"
+          aria-label={isRtl ? "إغلاق القائمة" : "Close menu"}
         >
           <X className="h-5 w-5" />
         </button>
@@ -151,7 +159,7 @@ export function SidebarShell({
       {/* Permitted Navigation Links */}
       <nav
         className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
-        aria-label="التنقل الرئيسي"
+        aria-label={isRtl ? "التنقل الرئيسي" : "Main navigation"}
       >
         {permittedItems.map((item) => {
           const Icon = NAV_ICONS[item.href];
@@ -174,7 +182,7 @@ export function SidebarShell({
                     : "text-muted-foreground group-hover:text-foreground"
                 }`}
               />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{getNavItemLabel(item, locale)}</span>
             </Link>
           );
         })}
@@ -200,7 +208,7 @@ export function SidebarShell({
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted/70 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-danger/40 hover:bg-danger/10 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>تسجيل الخروج</span>
+              <span>{isRtl ? "تسجيل الخروج" : "Sign Out"}</span>
             </button>
           </form>
         </div>
@@ -209,10 +217,14 @@ export function SidebarShell({
         <div className="rounded-xl border border-border/70 bg-muted/50 px-3.5 py-2.5">
           <div className="flex items-center gap-2 text-[11px] font-medium text-foreground">
             <Clock className="h-3.5 w-3.5 text-primary dark:text-accent" />
-            <span>المملكة العربية السعودية</span>
+            <span>
+              {isRtl ? "المملكة العربية السعودية" : "Kingdom of Saudi Arabia"}
+            </span>
           </div>
           <p className="mt-0.5 text-[10px] text-muted-foreground">
-            Asia/Riyadh • ريال سعودي (SAR)
+            {isRtl
+              ? "Asia/Riyadh • ريال سعودي (SAR)"
+              : "Asia/Riyadh • Saudi Riyal (SAR)"}
           </p>
         </div>
       </div>
@@ -222,13 +234,13 @@ export function SidebarShell({
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Sticky Top Bar (Mobile + Desktop) */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur-sm print:hidden lg:ps-8 lg:pe-8 lg:ms-72">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur-sm print:hidden lg:ms-72 lg:px-8">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
-            aria-label="فتح القائمة"
+            aria-label={isRtl ? "فتح القائمة" : "Open menu"}
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -251,6 +263,7 @@ export function SidebarShell({
         </div>
 
         <div className="flex shrink-0 items-center gap-2.5">
+          <LanguageToggle />
           <ThemeToggle />
         </div>
       </header>
@@ -263,19 +276,19 @@ export function SidebarShell({
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] border-l border-sidebar-border shadow-2xl">
+          <aside className="fixed inset-y-0 start-0 z-50 w-72 max-w-[85vw] border-e border-sidebar-border shadow-2xl">
             {navContent}
           </aside>
         </div>
       )}
 
-      {/* Desktop Fixed Right Sidebar (RTL) */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:right-0 lg:z-40 lg:block lg:w-72 lg:border-l lg:border-sidebar-border">
+      {/* Desktop Fixed Sidebar (auto-flips RTL right / LTR left via logical properties) */}
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:start-0 lg:z-40 lg:block lg:w-72 lg:border-e lg:border-sidebar-border">
         {navContent}
       </aside>
 
-      {/* Main Content (extra bottom padding keeps last table rows clear of floating buttons) */}
-      <main className="min-h-[calc(100vh-3.75rem)] lg:ps-0 lg:ms-72">
+      {/* Main Content (pb-24/pb-28 keeps bottom form actions clear of floating buttons) */}
+      <main className="min-h-[calc(100vh-3.75rem)] lg:ms-72">
         <div className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pb-24">
           {children}
         </div>

@@ -31,6 +31,8 @@ import {
   getRiyadhTodayISO,
   getSourceChannelLabel,
 } from "@/lib/format";
+import type { Locale } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n-server";
 import { hasPermission } from "@/lib/permissions";
 import type { SiteDailyLogWithProject } from "@/lib/types";
 
@@ -38,26 +40,31 @@ export const dynamic = "force-dynamic";
 
 function LatestLogsSection({
   latestLogs,
+  locale,
 }: {
   latestLogs: SiteDailyLogWithProject[];
+  locale: Locale;
 }) {
+  const isEn = locale === "en";
   return (
     <section className="rounded-2xl border border-border bg-card shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div>
           <h2 className="text-base font-bold text-foreground">
-            أحدث 5 يوميات للموقع
+            {isEn ? "Latest 5 Daily Site Logs" : "أحدث 5 يوميات للموقع"}
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            مرتبة حسب تاريخ اليومية ثم وقت التسجيل (الأحدث أولاً)
+            {isEn
+              ? "Ordered by log date and submission time (newest first)"
+              : "مرتبة حسب تاريخ اليومية ثم وقت التسجيل (الأحدث أولاً)"}
           </p>
         </div>
         <Link
           href="/daily-logs"
           className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold text-primary transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:text-accent"
         >
-          <span>عرض جميع اليوميات</span>
-          <ArrowLeft className="h-4 w-4" />
+          <span>{isEn ? "View all logs" : "عرض جميع اليوميات"}</span>
+          <ArrowLeft className={`h-4 w-4 ${isEn ? "rotate-180" : ""}`} />
         </Link>
       </div>
 
@@ -65,8 +72,16 @@ function LatestLogsSection({
         <div className="p-5">
           <EmptyState
             icon={ClipboardList}
-            title="لا توجد يوميات موقع مسجلة بعد"
-            description="ستظهر هنا أحدث 5 تقارير يومية فور تسجيلها."
+            title={
+              isEn
+                ? "No daily site logs recorded yet"
+                : "لا توجد يوميات موقع مسجلة بعد"
+            }
+            description={
+              isEn
+                ? "The latest 5 daily reports will appear here as soon as they are logged."
+                : "ستظهر هنا أحدث 5 تقارير يومية فور تسجيلها."
+            }
           />
         </div>
       ) : (
@@ -79,21 +94,25 @@ function LatestLogsSection({
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-foreground">
-                    {log.project_name || "مشروع غير محدد"}
+                    {log.project_name || (isEn ? "Unspecified project" : "مشروع غير محدد")}
                   </p>
-                  <LogStatusBadge status={log.status} />
+                  <LogStatusBadge status={log.status} locale={locale} />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span>التاريخ: {formatRiyadhDate(log.log_date)}</span>
+                  <span>
+                    {isEn ? "Date: " : "التاريخ: "}
+                    {formatRiyadhDate(log.log_date)}
+                  </span>
                   <span className="inline-flex items-center gap-1 tabular-nums">
                     <Users className="h-3.5 w-3.5" />
-                    العمالة:{" "}
+                    {isEn ? "Labor: " : "العمالة: "}
                     {log.labor_count !== null && log.labor_count !== undefined
                       ? formatNullableNumber(log.labor_count)
                       : "—"}
                   </span>
                   <span>
-                    المصدر: {getSourceChannelLabel(log.source_channel)}
+                    {isEn ? "Source: " : "المصدر: "}
+                    {getSourceChannelLabel(log.source_channel, locale)}
                   </span>
                 </div>
                 {log.notes ? (
@@ -112,7 +131,7 @@ function LatestLogsSection({
                 }
                 className="shrink-0 self-start rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                التفاصيل
+                {isEn ? "Details" : "التفاصيل"}
               </Link>
             </div>
           ))}
@@ -123,7 +142,11 @@ function LatestLogsSection({
 }
 
 export default async function OverviewPage() {
-  const user = await requirePermission("overview:view", { nextPath: "/" });
+  const [user, locale] = await Promise.all([
+    requirePermission("overview:view", { nextPath: "/" }),
+    getServerLocale(),
+  ]);
+  const isEn = locale === "en";
   const todayISO = getRiyadhTodayISO();
   const todayLabel = formatRiyadhDate(todayISO);
 
@@ -140,34 +163,39 @@ export default async function OverviewPage() {
     const { metrics, latestLogs, error } = siteOverview;
     const siteKpis = [
       {
-        label: "مسوداتي قيد الإعداد",
+        label: isEn ? "My Draft Logs" : "مسوداتي قيد الإعداد",
         value: formatNullableNumber(metrics.ownDraftLogs, "0"),
         icon: FileEdit,
-        accent:
-          "bg-muted text-foreground ring-border",
+        accent: "bg-muted text-foreground ring-border",
         href: "/daily-logs?status=draft",
-        subtitle: "مسودات قابلة للتعديل والتقديم",
+        subtitle: isEn
+          ? "Drafts ready to edit and submit"
+          : "مسودات قابلة للتعديل والتقديم",
       },
       {
-        label: "يوميات مقدّمة للاعتماد",
+        label: isEn ? "Submitted for Approval" : "يوميات مقدّمة للاعتماد",
         value: formatNullableNumber(metrics.submittedLogs, "0"),
         icon: Send,
         accent:
           "bg-amber-50 text-amber-800 ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
         href: "/daily-logs?status=submitted",
-        subtitle: "بانتظار مراجعة مدير المشروع أو المكتب الفني",
+        subtitle: isEn
+          ? "Awaiting PM or Technical Office review"
+          : "بانتظار مراجعة مدير المشروع أو المكتب الفني",
       },
       {
-        label: "اليوميات المعتمدة",
+        label: isEn ? "Approved Logs" : "اليوميات المعتمدة",
         value: formatNullableNumber(metrics.approvedLogs, "0"),
         icon: CheckCircle2,
         accent:
           "bg-emerald-50 text-emerald-800 ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
         href: "/daily-logs?status=approved",
-        subtitle: "تقارير معتمدة نهائياً",
+        subtitle: isEn ? "Final approved reports" : "تقارير معتمدة نهائياً",
       },
       {
-        label: "عمالة آخر 7 أيام (عامل/يوم)",
+        label: isEn
+          ? "Labor Last 7 Days (man-days)"
+          : "عمالة آخر 7 أيام (عامل/يوم)",
         value: formatNullableNumber(metrics.laborLast7Days, "0"),
         icon: HardHat,
         accent:
@@ -182,13 +210,16 @@ export default async function OverviewPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold text-primary dark:text-accent">
-              {COMPANY_BRAND.shortNameAr} • {todayLabel}
+              {isEn ? COMPANY_BRAND.shortNameEn : COMPANY_BRAND.shortNameAr} •{" "}
+              {todayLabel}
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-              مؤشرات الموقع الميدانية
+              {isEn ? "Field Site Metrics" : "مؤشرات الموقع الميدانية"}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              متابعة التقارير اليومية الميدانية وأعداد العمالة للموقع.
+              {isEn
+                ? "Track daily field reports and site labor counts."
+                : "متابعة التقارير اليومية الميدانية وأعداد العمالة للموقع."}
             </p>
           </div>
 
@@ -198,7 +229,7 @@ export default async function OverviewPage() {
                 projects={projectOptionsRes.projects}
                 boqItems={boqOptionsRes.items}
                 defaultDate={todayISO}
-                triggerLabel="تسجيل يومية موقع"
+                triggerLabel={isEn ? "Log Daily Site Report" : "تسجيل يومية موقع"}
                 triggerVariant="primary"
               />
             </div>
@@ -210,7 +241,7 @@ export default async function OverviewPage() {
         {error ? <ErrorBanner message={error} /> : null}
 
         <section
-          aria-label="مؤشرات الموقع"
+          aria-label={isEn ? "Site Metrics" : "مؤشرات الموقع"}
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
         >
           {siteKpis.map((kpi) => {
@@ -242,7 +273,7 @@ export default async function OverviewPage() {
           })}
         </section>
 
-        <LatestLogsSection latestLogs={latestLogs} />
+        <LatestLogsSection latestLogs={latestLogs} locale={locale} />
       </div>
     );
   }
@@ -260,34 +291,38 @@ export default async function OverviewPage() {
 
   const kpis = [
     {
-      label: "إجمالي عروض الأسعار المراجعة",
+      label: isEn ? "Total Reviewed Quotes" : "إجمالي عروض الأسعار المراجعة",
       value: formatNullableNumber(metrics.totalQuoteAudits, "0"),
       icon: FileSpreadsheet,
       accent:
         "bg-sky-50 text-sky-800 ring-sky-300 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
       href: "/quotes",
-      subtitle: "تقارير تدقيق عروض الأسعار",
+      subtitle: isEn ? "Quote audit reports" : "تقارير تدقيق عروض الأسعار",
     },
     {
-      label: "يوميات بانتظار المراجعة والاعتماد",
+      label: isEn
+        ? "Logs Pending Review & Approval"
+        : "يوميات بانتظار المراجعة والاعتماد",
       value: formatNullableNumber(metrics.pendingReviewLogs, "0"),
       icon: Clock,
       accent:
         "bg-amber-50 text-amber-800 ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
       href: "/daily-logs?status=submitted",
-      subtitle: "بحاجة إلى مراجعة واعتماد",
+      subtitle: isEn ? "Needs review & approval" : "بحاجة إلى مراجعة واعتماد",
     },
     {
-      label: "اليوميات المعتمدة",
+      label: isEn ? "Approved Daily Logs" : "اليوميات المعتمدة",
       value: formatNullableNumber(metrics.approvedLogs, "0"),
       icon: CheckCircle2,
       accent:
         "bg-emerald-50 text-emerald-800 ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
       href: "/daily-logs?status=approved",
-      subtitle: "تقارير معتمدة نهائياً",
+      subtitle: isEn ? "Final approved reports" : "تقارير معتمدة نهائياً",
     },
     {
-      label: "عمالة آخر 7 أيام (عامل/يوم)",
+      label: isEn
+        ? "Labor Last 7 Days (man-days)"
+        : "عمالة آخر 7 أيام (عامل/يوم)",
       value: formatNullableNumber(metrics.laborLast7Days, "0"),
       icon: HardHat,
       accent: "bg-muted text-foreground ring-border",
@@ -301,21 +336,23 @@ export default async function OverviewPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-semibold text-primary dark:text-accent">
-            {COMPANY_BRAND.shortNameAr} • {todayLabel}
+            {isEn ? COMPANY_BRAND.shortNameEn : COMPANY_BRAND.shortNameAr} •{" "}
+            {todayLabel}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-            نظرة عامة على العمليات
+            {isEn ? "Operations Overview" : "نظرة عامة على العمليات"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            مؤشرات الأداء اليومية للمواقع والأعمال الكهروميكانيكية ومراجعة عروض
-            الأسعار.
+            {isEn
+              ? "Daily performance indicators for sites, MEP works, and quote reviews."
+              : "مؤشرات الأداء اليومية للمواقع والأعمال الكهروميكانيكية ومراجعة عروض الأسعار."}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {canSimulateWebhook ? (
             <TestLogModal
-              triggerLabel="إرسال يومية تجريبية"
+              triggerLabel={isEn ? "Send Test Log" : "إرسال يومية تجريبية"}
               triggerVariant="primary"
             />
           ) : null}
@@ -325,7 +362,7 @@ export default async function OverviewPage() {
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <FileSpreadsheet className="h-4 w-4 text-primary dark:text-accent" />
-              <span>مراجعة عروض الأسعار</span>
+              <span>{isEn ? "Quote Reviews" : "مراجعة عروض الأسعار"}</span>
             </Link>
           ) : null}
         </div>
@@ -336,7 +373,7 @@ export default async function OverviewPage() {
       {error ? <ErrorBanner message={error} /> : null}
 
       <section
-        aria-label="مؤشرات الأداء الرئيسية"
+        aria-label={isEn ? "Key Performance Indicators" : "مؤشرات الأداء الرئيسية"}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         {kpis.map((kpi) => {
@@ -368,7 +405,7 @@ export default async function OverviewPage() {
         })}
       </section>
 
-      <LatestLogsSection latestLogs={latestLogs} />
+      <LatestLogsSection latestLogs={latestLogs} locale={locale} />
     </div>
   );
 }

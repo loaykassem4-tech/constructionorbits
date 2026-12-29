@@ -27,6 +27,8 @@ import {
   NOT_BUDGETED_LABEL_AR,
   NOT_BUDGETED_SHORT_AR,
 } from "@/lib/format";
+import type { Locale } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n-server";
 import { hasPermission } from "@/lib/permissions";
 import {
   buildProjectHierarchyGroups,
@@ -39,10 +41,13 @@ export const dynamic = "force-dynamic";
 function ProjectRow({
   project,
   isSubRow = false,
+  locale = "ar",
 }: {
   project: ProjectEvmRollupItem;
   isSubRow?: boolean;
+  locale?: Locale;
 }) {
+  const isEn = locale === "en";
   const isBudgeted = hasEstablishedBudget(project.total_budget_bac);
   const cvNegative =
     isBudgeted &&
@@ -88,18 +93,24 @@ function ProjectRow({
               </p>
               {hasChildren ? (
                 <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary ring-1 ring-inset ring-primary/25 dark:bg-accent/15 dark:text-accent dark:ring-accent/30">
-                  رئيسي • {project.subprojects_count} فرعي
+                  {isEn
+                    ? `Parent • ${project.subprojects_count} sub`
+                    : `رئيسي • ${project.subprojects_count} فرعي`}
                 </span>
               ) : null}
               {isSubRow ? (
                 <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
-                  مشروع فرعي
+                  {isEn ? "Sub-project" : "مشروع فرعي"}
                 </span>
               ) : null}
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
               {project.project_code}
-              {hasChildren ? " • المؤشرات تجميعية شاملة المشاريع الفرعية" : ""}
+              {hasChildren
+                ? isEn
+                  ? " • Roll-up includes sub-projects"
+                  : " • المؤشرات تجميعية شاملة المشاريع الفرعية"
+                : ""}
             </p>
           </div>
         </div>
@@ -152,8 +163,8 @@ function ProjectRow({
           href={`/projects/${project.id}`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent dark:text-accent dark:hover:border-accent/40"
         >
-          <span>التفاصيل</span>
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>{isEn ? "Details" : "التفاصيل"}</span>
+          <ArrowLeft className={`h-3.5 w-3.5 ${isEn ? "rotate-180" : ""}`} />
         </Link>
       </td>
     </tr>
@@ -161,9 +172,13 @@ function ProjectRow({
 }
 
 export default async function ProjectsPage() {
-  const user = await requirePermission("projects:read", {
-    nextPath: "/projects",
-  });
+  const [user, locale] = await Promise.all([
+    requirePermission("projects:read", {
+      nextPath: "/projects",
+    }),
+    getServerLocale(),
+  ]);
+  const isEn = locale === "en";
   await requirePermission("financial:read", { nextPath: "/projects" });
 
   const canCreateProject = hasPermission(user.role, "projects:create");
@@ -189,27 +204,35 @@ export default async function ProjectsPage() {
 
   const kpis = [
     {
-      label: "إجمالي قيمة العقود",
+      label: isEn ? "Total Contract Value" : "إجمالي قيمة العقود",
       value: formatSAR(portfolio.totalContractValue, "—"),
       icon: Briefcase,
       accent:
         "bg-sky-50 text-sky-800 ring-sky-300 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
-      subtitle: "مجموع العقود بدون ازدواجية (الرئيسية شاملة الفرعية)",
+      subtitle: isEn
+        ? "No double counting (parents include sub-projects)"
+        : "مجموع العقود بدون ازدواجية (الرئيسية شاملة الفرعية)",
     },
     {
-      label: "الميزانية (BAC)",
+      label: isEn ? "Budget (BAC)" : "الميزانية (BAC)",
       value: portfolioHasBudget
         ? formatSAR(portfolio.totalBudgetBac, "—")
-        : NOT_BUDGETED_LABEL_AR,
+        : isEn
+          ? "Not Budgeted (N/A)"
+          : NOT_BUDGETED_LABEL_AR,
       icon: Wallet,
       accent:
         "bg-indigo-50 text-indigo-800 ring-indigo-300 dark:bg-indigo-500/15 dark:text-indigo-200 dark:ring-indigo-400/30",
       subtitle: portfolioHasBudget
-        ? "إجمالي الميزانية المعتمدة عند الإنجاز"
-        : "لم يتم تسعير تكلفة الميزانية بعد",
+        ? isEn
+          ? "Total approved budget at completion"
+          : "إجمالي الميزانية المعتمدة عند الإنجاز"
+        : isEn
+          ? "Budget cost has not been priced yet"
+          : "لم يتم تسعير تكلفة الميزانية بعد",
     },
     {
-      label: "القيمة المكتسبة (EV)",
+      label: isEn ? "Earned Value (EV)" : "القيمة المكتسبة (EV)",
       value: formatBudgetDependentSAR(
         portfolio.totalEv,
         portfolio.totalBudgetBac
@@ -218,16 +241,22 @@ export default async function ProjectsPage() {
       accent:
         "bg-emerald-50 text-emerald-800 ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
       subtitle: portfolioHasBudget
-        ? "قيمة الأعمال المنجزة والمعتمدة"
-        : "تعتمد على الميزانية التقديرية (BAC)",
+        ? isEn
+          ? "Value of approved completed work"
+          : "قيمة الأعمال المنجزة والمعتمدة"
+        : isEn
+          ? "Depends on baseline budget (BAC)"
+          : "تعتمد على الميزانية التقديرية (BAC)",
     },
     {
-      label: "التكلفة الفعلية (AC)",
+      label: isEn ? "Actual Cost (AC)" : "التكلفة الفعلية (AC)",
       value: formatSAR(portfolio.totalAc, "—"),
       icon: Receipt,
       accent:
         "bg-amber-50 text-amber-800 ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
-      subtitle: "إجمالي التكاليف الفعلية المصروفة",
+      subtitle: isEn
+        ? "Total actual costs incurred"
+        : "إجمالي التكاليف الفعلية المصروفة",
     },
   ];
 
@@ -236,11 +265,12 @@ export default async function ProjectsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            المشاريع والرقابة
+            {isEn ? "Projects & Controls" : "المشاريع والرقابة"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            متابعة الأداء المالي والزمني للمشاريع الرئيسية والفرعية عبر مؤشرات
-            القيمة المكتسبة (EVM) وضبط بنود جدول الكميات (BOQ).
+            {isEn
+              ? "Track financial and schedule performance for parent and sub-projects via EVM and BOQ controls."
+              : "متابعة الأداء المالي والزمني للمشاريع الرئيسية والفرعية عبر مؤشرات القيمة المكتسبة (EVM) وضبط بنود جدول الكميات (BOQ)."}
           </p>
         </div>
         {canCreateProject ? (
@@ -258,7 +288,7 @@ export default async function ProjectsPage() {
       ) : (
         <>
           <section
-            aria-label="ملخص مؤشرات المشاريع"
+            aria-label={isEn ? "Portfolio EVM Summary" : "ملخص مؤشرات المشاريع"}
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
           >
             {kpis.map((kpi) => {
@@ -292,18 +322,32 @@ export default async function ProjectsPage() {
           {hierarchyGroups.length === 0 ? (
             <EmptyState
               icon={FolderKanban}
-              title="لا توجد مشاريع مسجلة حالياً"
-              description="ستظهر هنا قائمة المشاريع ومؤشرات القيمة المكتسبة فور إضافتها في النظام."
+              title={
+                isEn
+                  ? "No projects registered yet"
+                  : "لا توجد مشاريع مسجلة حالياً"
+              }
+              description={
+                isEn
+                  ? "Projects and EVM metrics will appear here once added."
+                  : "ستظهر هنا قائمة المشاريع ومؤشرات القيمة المكتسبة فور إضافتها في النظام."
+              }
             />
           ) : (
             <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] border-collapse text-right text-sm">
+                <table
+                  className={`w-full min-w-[880px] border-collapse text-sm ${
+                    isEn ? "text-left" : "text-right"
+                  }`}
+                >
                   <thead>
                     <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
-                      <th className="px-4 py-3.5">المشروع والكود</th>
+                      <th className="px-4 py-3.5">
+                        {isEn ? "Project & Code" : "المشروع والكود"}
+                      </th>
                       <th className="whitespace-nowrap px-4 py-3.5">
-                        قيمة العقد
+                        {isEn ? "Contract Value" : "قيمة العقد"}
                       </th>
                       <th className="whitespace-nowrap px-4 py-3.5">BAC</th>
                       <th className="whitespace-nowrap px-4 py-3.5">CPI</th>
@@ -311,15 +355,24 @@ export default async function ProjectsPage() {
                       <th className="whitespace-nowrap px-4 py-3.5">CV</th>
                       <th className="whitespace-nowrap px-4 py-3.5">SV</th>
                       <th className="whitespace-nowrap px-4 py-3.5">
-                        التفاصيل
+                        {isEn ? "Details" : "التفاصيل"}
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {hierarchyGroups.flatMap((group) => [
-                      <ProjectRow key={group.root.id} project={group.root} />,
+                      <ProjectRow
+                        key={group.root.id}
+                        project={group.root}
+                        locale={locale}
+                      />,
                       ...group.subprojects.map((sub) => (
-                        <ProjectRow key={sub.id} project={sub} isSubRow />
+                        <ProjectRow
+                          key={sub.id}
+                          project={sub}
+                          isSubRow
+                          locale={locale}
+                        />
                       )),
                     ])}
                   </tbody>

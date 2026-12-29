@@ -12,6 +12,7 @@ import {
 } from "@/lib/data";
 import { getRiyadhTodayISO } from "@/lib/format";
 import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
+import { getServerLocale } from "@/lib/i18n-server";
 import { hasPermission } from "@/lib/permissions";
 import type { SiteDailyLogStatus } from "@/lib/types";
 
@@ -42,9 +43,13 @@ export default async function DailyLogsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await requirePermission("daily_logs:read", {
-    nextPath: "/daily-logs",
-  });
+  const [user, locale] = await Promise.all([
+    requirePermission("daily_logs:read", {
+      nextPath: "/daily-logs",
+    }),
+    getServerLocale(),
+  ]);
+  const isEn = locale === "en";
   const params = await searchParams;
   const activeStatus = parseStatus(params.status);
   const page = parsePage(params.page);
@@ -79,15 +84,23 @@ export default async function DailyLogsPage({
   );
 
   const tabs: Array<{ key: FilterValue; label: string; count: number }> = [
-    { key: "all", label: "الكل", count: counts.all },
-    { key: "draft", label: "مسودة", count: counts.draft },
+    { key: "all", label: isEn ? "All" : "الكل", count: counts.all },
+    { key: "draft", label: isEn ? "Draft" : "مسودة", count: counts.draft },
     {
       key: "submitted",
-      label: "مقدّم للاعتماد",
+      label: isEn ? "Pending Approval" : "مقدّم للاعتماد",
       count: counts.submitted,
     },
-    { key: "approved", label: "معتمد", count: counts.approved },
-    { key: "rejected", label: "مرفوض", count: counts.rejected },
+    {
+      key: "approved",
+      label: isEn ? "Approved" : "معتمد",
+      count: counts.approved,
+    },
+    {
+      key: "rejected",
+      label: isEn ? "Rejected" : "مرفوض",
+      count: counts.rejected,
+    },
   ];
 
   return (
@@ -95,14 +108,20 @@ export default async function DailyLogsPage({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            يوميات الموقع
+            {isEn ? "Daily Site Logs" : "يوميات الموقع"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {canCreateOwn
-              ? "إنشاء وتقديم تقارير العمل اليومية والعمالة للموقع ومتابعة حالة اعتمادها."
+              ? isEn
+                ? "Create and submit daily site work and labor reports and track their approval."
+                : "إنشاء وتقديم تقارير العمل اليومية والعمالة للموقع ومتابعة حالة اعتمادها."
               : canApprove
-                ? "مراجعة واعتماد أو رفض تقارير العمل اليومية المقدّمة من المواقع."
-                : "استعراض تقارير العمل اليومية والعمالة الواردة من المشاريع (قراءة فقط)."}
+                ? isEn
+                  ? "Review, approve, or reject submitted daily site logs."
+                  : "مراجعة واعتماد أو رفض تقارير العمل اليومية المقدّمة من المواقع."
+                : isEn
+                  ? "Browse daily work and labor reports submitted from projects (read-only)."
+                  : "استعراض تقارير العمل اليومية والعمالة الواردة من المشاريع (قراءة فقط)."}
           </p>
         </div>
 
@@ -112,12 +131,14 @@ export default async function DailyLogsPage({
               projects={projects}
               boqItems={boqItems}
               defaultDate={todayISO}
-              triggerLabel="تسجيل يومية موقع جديدة"
+              triggerLabel={isEn ? "New Daily Log" : "تسجيل يومية موقع جديدة"}
               triggerVariant="primary"
             />
           ) : null}
           {canSimulateWebhook ? (
-            <TestLogModal triggerLabel="إرسال يومية تجريبية" />
+            <TestLogModal
+              triggerLabel={isEn ? "Send Test Log" : "إرسال يومية تجريبية"}
+            />
           ) : null}
         </div>
       </div>

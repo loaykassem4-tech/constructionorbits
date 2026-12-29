@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { createProjectDelayAction } from "@/app/(dashboard)/delays/actions";
 import { EmptyState } from "@/components/EmptyState";
+import { useLanguage } from "@/components/LanguageProvider";
 import { Pagination } from "@/components/Pagination";
 import {
   DELAY_CAUSE_CATEGORIES,
@@ -68,6 +69,7 @@ export function DelaysClient({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { locale, isRtl } = useLanguage();
   const [isPending, startTransition] = useTransition();
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -141,10 +143,10 @@ export function DelaysClient({
         <div>
           <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
             <ClockAlert className="h-6 w-6 text-primary dark:text-accent" />
-            <span>{tFieldQa("delays_title")}</span>
+            <span>{tFieldQa("delays_title", locale)}</span>
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            {tFieldQa("delays_subtitle")}
+            {tFieldQa("delays_subtitle", locale)}
           </p>
         </div>
 
@@ -159,7 +161,7 @@ export function DelaysClient({
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-xs hover:opacity-95"
           >
             <Plus className="h-4 w-4" />
-            <span>{tFieldQa("new_delay")}</span>
+            <span>{tFieldQa("new_delay", locale)}</span>
           </button>
         ) : null}
       </div>
@@ -168,17 +170,19 @@ export function DelaysClient({
       {rows.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-muted/40 px-4 py-2.5 text-xs">
           <span className="font-medium text-muted-foreground">
-            {tFieldQa("sum_concurrent_disclaimer")}
+            {tFieldQa("sum_concurrent_disclaimer", locale)}
           </span>
           <div className="flex items-center gap-4 tabular-nums">
             <span>
-              مطالب به (الصفحة الحالية):{" "}
-              <strong className="text-foreground">{totalClaimed} يوم</strong>
+              {isRtl ? "مطالب به (الصفحة الحالية): " : "Claimed (this page): "}
+              <strong className="text-foreground">
+                {totalClaimed} {isRtl ? "يوم" : "d"}
+              </strong>
             </span>
             <span>
-              معتمد (الصفحة الحالية):{" "}
+              {isRtl ? "معتمد (الصفحة الحالية): " : "Approved (this page): "}
               <strong className="text-emerald-700 dark:text-emerald-300">
-                {totalApproved} يوم
+                {totalApproved} {isRtl ? "يوم" : "d"}
               </strong>
             </span>
           </div>
@@ -192,7 +196,7 @@ export function DelaysClient({
           onChange={(e) => updateFilter("project", e.target.value)}
           className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
         >
-          <option value="">كل المشاريع</option>
+          <option value="">{isRtl ? "كل المشاريع" : "All Projects"}</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
               {p.project_code} — {p.name}
@@ -205,10 +209,14 @@ export function DelaysClient({
           onChange={(e) => updateFilter("type", e.target.value)}
           className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
         >
-          <option value="">كل الأنواع (SI/DE)</option>
+          <option value="">
+            {isRtl ? "كل الأنواع (SI/DE)" : "All Types (SI/DE)"}
+          </option>
           {DELAY_RECORD_TYPES.map((t) => (
             <option key={t} value={t}>
-              {DELAY_RECORD_TYPE_LABELS[t].ar}
+              {isRtl
+                ? DELAY_RECORD_TYPE_LABELS[t].ar
+                : DELAY_RECORD_TYPE_LABELS[t].en}
             </option>
           ))}
         </select>
@@ -218,10 +226,10 @@ export function DelaysClient({
           onChange={(e) => updateFilter("status", e.target.value)}
           className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
         >
-          <option value="">كل الحالات</option>
+          <option value="">{isRtl ? "كل الحالات" : "All Statuses"}</option>
           {DELAY_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {DELAY_STATUS_LABELS[s].ar}
+              {isRtl ? DELAY_STATUS_LABELS[s].ar : DELAY_STATUS_LABELS[s].en}
             </option>
           ))}
         </select>
@@ -231,10 +239,10 @@ export function DelaysClient({
           onChange={(e) => updateFilter("cause", e.target.value)}
           className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
         >
-          <option value="">كل الأسباب</option>
+          <option value="">{isRtl ? "كل الأسباب" : "All Causes"}</option>
           {DELAY_CAUSE_CATEGORIES.map((c) => (
             <option key={c} value={c}>
-              {DELAY_CAUSE_LABELS[c].ar}
+              {isRtl ? DELAY_CAUSE_LABELS[c].ar : DELAY_CAUSE_LABELS[c].en}
             </option>
           ))}
         </select>
@@ -253,21 +261,41 @@ export function DelaysClient({
       {rows.length === 0 ? (
         <EmptyState
           icon={ClockAlert}
-          title={tFieldQa("no_delays_title")}
-          description={tFieldQa("no_delays_desc")}
+          title={tFieldQa("no_delays_title", locale)}
+          description={tFieldQa("no_delays_desc", locale)}
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
-          <table className="w-full min-w-[820px] text-right text-xs">
+          <table
+            className={`w-full min-w-[820px] text-xs ${
+              isRtl ? "text-right" : "text-left"
+            }`}
+          >
             <thead>
               <tr className="border-b border-border bg-muted/50 text-muted-foreground">
-                <th className="px-4 py-3 font-semibold">المرجع</th>
-                <th className="px-4 py-3 font-semibold">المشروع</th>
-                <th className="px-4 py-3 font-semibold">العنوان والسبب</th>
-                <th className="px-4 py-3 font-semibold">مهلة الإشعار</th>
-                <th className="px-4 py-3 font-semibold">التمديد (مطالب / معتمد)</th>
-                <th className="px-4 py-3 font-semibold">الحالة</th>
-                <th className="px-4 py-3 font-semibold">إجراء</th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "المرجع" : "Ref"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "المشروع" : "Project"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "العنوان والسبب" : "Title & Cause"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "مهلة الإشعار" : "Notice Deadline"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl
+                    ? "التمديد (مطالب / معتمد)"
+                    : "EOT (Claimed / Approved)"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "الحالة" : "Status"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "إجراء" : "Action"}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

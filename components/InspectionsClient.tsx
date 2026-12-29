@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { createInspectionRequestAction } from "@/app/(dashboard)/inspections/actions";
 import { EmptyState } from "@/components/EmptyState";
+import { useLanguage } from "@/components/LanguageProvider";
 import { Pagination } from "@/components/Pagination";
 import {
   INSPECTION_DISCIPLINES,
@@ -67,6 +68,7 @@ export function InspectionsClient({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { locale, isRtl } = useLanguage();
   const [isPending, startTransition] = useTransition();
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -123,10 +125,10 @@ export function InspectionsClient({
         <div>
           <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
             <ClipboardCheck className="h-6 w-6 text-primary dark:text-accent" />
-            <span>{tFieldQa("inspections_title")}</span>
+            <span>{tFieldQa("inspections_title", locale)}</span>
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            {tFieldQa("inspections_subtitle")}
+            {tFieldQa("inspections_subtitle", locale)}
           </p>
         </div>
 
@@ -141,7 +143,7 @@ export function InspectionsClient({
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-xs hover:opacity-95"
           >
             <Plus className="h-4 w-4" />
-            <span>{tFieldQa("new_inspection")}</span>
+            <span>{tFieldQa("new_inspection", locale)}</span>
           </button>
         ) : null}
       </div>
@@ -153,7 +155,7 @@ export function InspectionsClient({
           onChange={(e) => updateFilter("project", e.target.value)}
           className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
         >
-          <option value="">كل المشاريع</option>
+          <option value="">{isRtl ? "كل المشاريع" : "All Projects"}</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
               {p.project_code} — {p.name}
@@ -166,7 +168,9 @@ export function InspectionsClient({
           onChange={(e) => updateFilter("type", e.target.value)}
           className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
         >
-          <option value="">كل الأنواع (WIR/MIR)</option>
+          <option value="">
+            {isRtl ? "كل الأنواع (WIR/MIR)" : "All Types (WIR/MIR)"}
+          </option>
           {INSPECTION_TYPES.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -179,10 +183,12 @@ export function InspectionsClient({
           onChange={(e) => updateFilter("status", e.target.value)}
           className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
         >
-          <option value="">كل الحالات</option>
+          <option value="">{isRtl ? "كل الحالات" : "All Statuses"}</option>
           {INSPECTION_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {INSPECTION_STATUS_LABELS[s].ar}
+              {isRtl
+                ? INSPECTION_STATUS_LABELS[s].ar
+                : INSPECTION_STATUS_LABELS[s].en}
             </option>
           ))}
         </select>
@@ -192,10 +198,12 @@ export function InspectionsClient({
           onChange={(e) => updateFilter("discipline", e.target.value)}
           className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
         >
-          <option value="">كل التخصصات</option>
+          <option value="">{isRtl ? "كل التخصصات" : "All Disciplines"}</option>
           {INSPECTION_DISCIPLINES.map((d) => (
             <option key={d} value={d}>
-              {INSPECTION_DISCIPLINE_LABELS[d].ar}
+              {isRtl
+                ? INSPECTION_DISCIPLINE_LABELS[d].ar
+                : INSPECTION_DISCIPLINE_LABELS[d].en}
             </option>
           ))}
         </select>
@@ -214,21 +222,39 @@ export function InspectionsClient({
       {rows.length === 0 ? (
         <EmptyState
           icon={ClipboardCheck}
-          title={tFieldQa("no_inspections_title")}
-          description={tFieldQa("no_inspections_desc")}
+          title={tFieldQa("no_inspections_title", locale)}
+          description={tFieldQa("no_inspections_desc", locale)}
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
-          <table className="w-full min-w-[780px] text-right text-xs">
+          <table
+            className={`w-full min-w-[780px] text-xs ${
+              isRtl ? "text-right" : "text-left"
+            }`}
+          >
             <thead>
               <tr className="border-b border-border bg-muted/50 text-muted-foreground">
-                <th className="px-4 py-3 font-semibold">المرجع</th>
-                <th className="px-4 py-3 font-semibold">المشروع</th>
-                <th className="px-4 py-3 font-semibold">العنوان والموقع</th>
-                <th className="px-4 py-3 font-semibold">التخصص</th>
-                <th className="px-4 py-3 font-semibold">موعد الفحص</th>
-                <th className="px-4 py-3 font-semibold">الحالة</th>
-                <th className="px-4 py-3 font-semibold">إجراء</th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "المرجع" : "Ref"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "المشروع" : "Project"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "العنوان والموقع" : "Title & Location"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "التخصص" : "Discipline"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "موعد الفحص" : "Required Date"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "الحالة" : "Status"}
+                </th>
+                <th className="px-4 py-3 font-semibold">
+                  {isRtl ? "إجراء" : "Action"}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
