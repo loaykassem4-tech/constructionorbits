@@ -290,10 +290,24 @@ describe("Proxy & Server Auth Guards — Anonymous, Inactive, and RBAC Enforceme
       is_active: true,
     };
 
-    await expect(requirePermission("assistant:use")).rejects.toThrow(
+    // finance now has assistant:use (Sub-Phase 2C), still forbidden from users:manage
+    const financeProfile = await requirePermission("assistant:use");
+    expect(financeProfile.role).toBe("finance");
+    await expect(requirePermission("users:manage")).rejects.toThrow(
       "NEXT_FORBIDDEN:403"
     );
-    await expect(requirePermission("users:manage")).rejects.toThrow(
+
+    // procurement is forbidden from assistant:use
+    mockAuthState.profileRow = {
+      ...mockAuthState.profileRow,
+      role: "procurement",
+      full_name: "مسؤول المشتريات",
+    };
+    vi.resetModules();
+    const { requirePermission: requirePermProcurement } = await import(
+      "@/lib/auth"
+    );
+    await expect(requirePermProcurement("assistant:use")).rejects.toThrow(
       "NEXT_FORBIDDEN:403"
     );
   });

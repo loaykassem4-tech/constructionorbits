@@ -177,7 +177,7 @@ export const PERMISSION_MATRIX: Readonly<Record<UserRole, Readonly<RoleMatrixRow
     custodies: "write",
     dailyLogs: "read",
     quotes: "read",
-    assistant: false,
+    assistant: true,
     users: "no",
   },
   procurement: {

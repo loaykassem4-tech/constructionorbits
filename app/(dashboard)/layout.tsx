@@ -25,6 +25,7 @@ export default async function DashboardLayout({
     >
       {children}
       <FloatingAssistantAndWhatsApp
+        userId={user.id}
         userRole={user.role}
         canUseAssistant={canUseAssistant}
         isConfigured={isAssistantConfigured}

@@ -143,6 +143,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "custodies:write",
       "daily_logs:read",
       "quotes:read",
+      "assistant:use",
     ],
     procurement: [
       "overview:view",
@@ -279,6 +280,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "/materials",
       "/quotes",
       "/daily-logs",
+      "/assistant",
     ]);
 
     expect(getPermittedNavItems("procurement").map((i) => i.href)).toEqual([
@@ -314,7 +316,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       false
     );
     expect(
-      shouldRedirectSiteEngineerToDailyLogs("finance", "assistant:use")
+      shouldRedirectSiteEngineerToDailyLogs("procurement", "assistant:use")
     ).toBe(false);
     expect(
       shouldRedirectSiteEngineerToDailyLogs("procurement", "users:manage")

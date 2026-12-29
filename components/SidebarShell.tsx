@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageCircle,
   Package,
   Users,
   Wallet,
@@ -31,7 +30,6 @@ import {
   type NavItemDefinition,
   type UserRole,
 } from "@/lib/permissions";
-import { WHATSAPP_URL } from "@/lib/whatsapp";
 
 const NAV_ICONS: Record<NavItemDefinition["href"], LucideIcon> = {
   "/": LayoutDashboard,
@@ -126,8 +124,8 @@ export function SidebarShell({
         >
           <BrandLogoMark />
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-sidebar-foreground">
-              {COMPANY_BRAND.shortNameAr}
+            <p className="truncate text-sm font-bold tracking-tight text-sidebar-foreground" dir="ltr">
+              {COMPANY_BRAND.shortNameEn}
             </p>
             <p className="truncate text-[11px] font-medium text-muted-foreground">
               {COMPANY_BRAND.taglineAr}
@@ -176,19 +174,8 @@ export function SidebarShell({
         })}
       </nav>
 
-      {/* WhatsApp Entry, User Identity & Regional Context */}
+      {/* User Identity & Regional Context */}
       <div className="space-y-3 border-t border-sidebar-border p-4">
-        <a
-          href={WHATSAPP_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => setMobileOpen(false)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
-        >
-          <MessageCircle className="h-4 w-4 shrink-0" />
-          <span className="truncate">مساعدة أو رفع يومية عبر واتساب</span>
-        </a>
-
         <div className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
           <div className="flex items-start justify-between gap-2">
             <p className="truncate text-sm font-bold text-foreground">
@@ -242,8 +229,8 @@ export function SidebarShell({
           <div className="flex items-center gap-2.5 lg:hidden">
             <BrandLogoMark compact />
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold leading-tight text-foreground">
-                {COMPANY_BRAND.shortNameAr}
+              <p className="truncate text-sm font-bold leading-tight text-foreground" dir="ltr">
+                {COMPANY_BRAND.shortNameEn}
               </p>
               <p className="truncate text-[11px] text-muted-foreground">
                 {roleLabel}
@@ -251,8 +238,8 @@ export function SidebarShell({
             </div>
           </div>
           <div className="hidden min-w-0 lg:block">
-            <p className="truncate text-xs font-semibold text-muted-foreground">
-              {COMPANY_BRAND.nameAr}
+            <p className="truncate text-xs font-semibold text-muted-foreground" dir="ltr">
+              {COMPANY_BRAND.shortNameEn}
             </p>
           </div>
         </div>
