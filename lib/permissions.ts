@@ -74,6 +74,12 @@ export const PERMISSIONS = [
   "daily_logs:submit_unowned",
   "daily_logs:approve",
   "daily_logs:simulate_webhook",
+  "inspections:read",
+  "inspections:write",
+  "inspections:decide",
+  "delays:read",
+  "delays:write",
+  "delays:submit_eot",
   "quotes:read",
   "quotes:write",
   "assistant:use",
@@ -302,6 +308,20 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
     granted.add("daily_logs:simulate_webhook");
   }
 
+  // Phase 8: WIR/MIR Inspections & Site Delays / EOT
+  granted.add("inspections:read");
+  granted.add("delays:read");
+  if (row.dailyLogs === "create_submit_own") {
+    granted.add("inspections:write");
+    granted.add("delays:write");
+  }
+  if (row.dailyLogs === "view_approve") {
+    granted.add("inspections:write");
+    granted.add("inspections:decide");
+    granted.add("delays:write");
+    granted.add("delays:submit_eot");
+  }
+
   // Quotes
   if (row.quotes === "full" || row.quotes === "read") {
     granted.add("quotes:read");
@@ -389,6 +409,8 @@ export interface NavItemDefinition {
     | "/materials"
     | "/quotes"
     | "/daily-logs"
+    | "/inspections"
+    | "/delays"
     | "/team"
     | "/assistant"
     | "/users";
@@ -431,6 +453,16 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     href: "/daily-logs",
     label: "يوميات الموقع",
     requiredPermission: "daily_logs:read",
+  },
+  {
+    href: "/inspections",
+    label: "طلبات الفحص (WIR/MIR)",
+    requiredPermission: "inspections:read",
+  },
+  {
+    href: "/delays",
+    label: "التأخيرات والتمديد (EOT)",
+    requiredPermission: "delays:read",
   },
   {
     href: "/team",

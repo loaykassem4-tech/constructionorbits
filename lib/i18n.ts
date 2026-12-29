@@ -491,3 +491,90 @@ export function tTeam(
 ): string {
   return TEAM_MESSAGES[key][locale];
 }
+
+// ============================================================================
+// Phase 8: IPC Evidence Gate, WIR/MIR Inspections & Site Delays / EOT (AR/EN)
+// ============================================================================
+export const FIELD_QA_MESSAGES = {
+  // IPC Evidence Gate
+  ipc_evidence_blocking_title: {
+    ar: "لا يمكن اعتماد المستخلص بدون كشف حصر كميات",
+    en: "Cannot approve IPC without a measurement sheet",
+  },
+  ipc_evidence_blocking_desc: {
+    ar: "ارفع مرفقاً مكتمل الرفع بتصنيف «كشف حصر كميات» (measurement_sheet) لتفعيل زر الاعتماد.",
+    en: "Upload a finalized attachment categorized as Measurement Sheet to enable approval.",
+  },
+  ipc_upload_shortcut: {
+    ar: "الانتقال إلى قسم المرفقات",
+    en: "Jump to Attachments",
+  },
+
+  // Inspections Register
+  inspections_title: {
+    ar: "سجل طلبات الفحص (WIR / MIR)",
+    en: "Inspection Requests Register (WIR / MIR)",
+  },
+  inspections_subtitle: {
+    ar: "طلبات فحص الأعمال والمواد مع إلزامية النموذج الموقع من الاستشاري وسلسلة المراجعات.",
+    en: "Work and material inspection requests requiring a signed consultant form and revision history.",
+  },
+  new_inspection: { ar: "طلب فحص جديد", en: "New Inspection Request" },
+  overdue_inspection: { ar: "متأخر عن الموعد", en: "Overdue" },
+  open_comments_badge: { ar: "ملاحظات مفتوحة", en: "Open Comments" },
+  comments_closed_badge: { ar: "الملاحظات مغلقة", en: "Comments Closed" },
+  signed_form_required_hint: {
+    ar: "يلزم إرفاق النموذج الموقع من الاستشاري (signed_consultant_form) قبل تسجيل القرار. صور الموقع لا تغني عنه.",
+    en: "A signed consultant form attachment is required before recording a decision. Site photos do not satisfy this.",
+  },
+  no_inspections_title: {
+    ar: "لا توجد طلبات فحص",
+    en: "No inspection requests found",
+  },
+  no_inspections_desc: {
+    ar: "ستظهر هنا طلبات WIR/MIR ضمن مشاريعك المسندة.",
+    en: "WIR/MIR requests within your assigned projects will appear here.",
+  },
+
+  // Delays / EOT Register
+  delays_title: {
+    ar: "سجل التوجيهات الموقعية والتأخيرات (EOT)",
+    en: "Site Instructions & Delays Register (EOT)",
+  },
+  delays_subtitle: {
+    ar: "متابعة التوجيهات الموقعية وأحداث التأخير ومهل إشعارات FIDIC (الافتراضي 28 يوماً).",
+    en: "Track site instructions, delay events, and FIDIC notice deadlines (28-day default).",
+  },
+  new_delay: { ar: "تسجيل حدث / توجيه", en: "New Instruction / Delay" },
+  notice_overdue_badge: { ar: "تجاوز مهلة الإشعار", en: "Notice Overdue" },
+  notice_due_soon_badge: { ar: "مهلة الإشعار ≤ 7 أيام", en: "Notice Due ≤ 7d" },
+  sum_concurrent_disclaimer: {
+    ar: "إجمالي السجلات (غير صافٍ من التأخيرات المتزامنة)",
+    en: "Sum of records, not net of concurrent delays",
+  },
+  no_delays_title: {
+    ar: "لا توجد سجلات تأخير أو توجيهات",
+    en: "No delay or site instruction records found",
+  },
+  no_delays_desc: {
+    ar: "ستظهر هنا السجلات ضمن مشاريعك المسندة.",
+    en: "Records within your assigned projects will appear here.",
+  },
+  permission_denied_title: {
+    ar: "غير مصرح بالوصول",
+    en: "Access Denied",
+  },
+  permission_denied_desc: {
+    ar: "ليس لديك صلاحية للوصول إلى هذا السجل أو المشروع.",
+    en: "You do not have permission to access this record or project.",
+  },
+} as const;
+
+export type FieldQaMessageKey = keyof typeof FIELD_QA_MESSAGES;
+
+export function tFieldQa(
+  key: FieldQaMessageKey,
+  locale: Locale = DEFAULT_LOCALE
+): string {
+  return FIELD_QA_MESSAGES[key][locale];
+}

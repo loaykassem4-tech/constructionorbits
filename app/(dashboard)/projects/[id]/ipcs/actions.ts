@@ -195,6 +195,7 @@ export interface TransitionIpcStatusActionInput {
   projectId: string;
   ipcId: string;
   nextStatus: Exclude<IpcCertificateStatus, "draft">;
+  expectedStatus?: IpcCertificateStatus;
   reason?: string | null;
 }
 
@@ -241,11 +242,19 @@ export async function transitionIpcStatusAction(
 
   try {
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.rpc("transition_ipc_status", {
-      p_ipc_id: input.ipcId,
-      p_next_status: input.nextStatus,
-      p_reason: cleanReason,
-    });
+    const rpcParams = input.expectedStatus
+      ? {
+          p_ipc_id: input.ipcId,
+          p_next_status: input.nextStatus,
+          p_reason: cleanReason,
+          p_expected_status: input.expectedStatus,
+        }
+      : {
+          p_ipc_id: input.ipcId,
+          p_next_status: input.nextStatus,
+          p_reason: cleanReason,
+        };
+    const { error } = await supabase.rpc("transition_ipc_status", rpcParams);
 
     if (error) {
       return {

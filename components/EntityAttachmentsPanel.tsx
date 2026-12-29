@@ -130,6 +130,8 @@ export interface EntityAttachmentsPanelProps {
   entityType: AttachmentEntityType;
   entityId: string;
   entityStatus?: string | null;
+  commentsClosed?: boolean;
+  enableCameraCapture?: boolean;
   defaultCategory: AttachmentCategory;
   currentUserId: string;
   userRole: UserRole;
@@ -141,17 +143,21 @@ export function EntityAttachmentsPanel({
   entityType,
   entityId,
   entityStatus = null,
+  commentsClosed = false,
+  enableCameraCapture = false,
   defaultCategory,
   currentUserId,
   userRole,
   canUpload,
   title = "المرفقات والأدلة",
 }: EntityAttachmentsPanelProps) {
-  const allowedCategories = getCategoriesForEntity(entityType);
+  const allowedCategories = getCategoriesForEntity(entityType, userRole);
   const initialCategory = allowedCategories.includes(defaultCategory)
     ? defaultCategory
     : allowedCategories[0];
-  const lockMode = getAttachmentLockMode(entityType, entityStatus);
+  const lockMode = getAttachmentLockMode(entityType, entityStatus, {
+    commentsClosed,
+  });
   const canAddNow = canUpload && lockMode !== "locked";
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -590,6 +596,7 @@ export function EntityAttachmentsPanel({
                 type="file"
                 disabled={uploading}
                 accept=".png,.jpg,.jpeg,.webp,.pdf,.xlsx,image/png,image/jpeg,image/webp,application/pdf"
+                capture={enableCameraCapture ? "environment" : undefined}
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 file:me-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-800 hover:file:bg-sky-100 dark:border-border dark:bg-background dark:text-foreground"
               />

@@ -8,6 +8,8 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "actual_cost",
   "change_order",
   "ipc",
+  "inspection_request",
+  "project_delay",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -22,6 +24,8 @@ export const ATTACHMENT_CATEGORIES = [
   "measurement_sheet",
   "approval",
   "drawing",
+  "signed_consultant_form",
+  "financial_claim_doc",
   "general",
   "other",
 ] as const;
@@ -40,6 +44,8 @@ export const ATTACHMENT_CATEGORY_LABELS_AR: Record<AttachmentCategory, string> =
   measurement_sheet: "كشف حصر كميات",
   approval: "اعتماد / موافقة",
   drawing: "مخطط هندسي",
+  signed_consultant_form: "نموذج استشاري موقّع",
+  financial_claim_doc: "مستند مطالبة مالية (مقيّد)",
   general: "مستند عام",
   other: "أخرى",
 };
@@ -54,6 +60,8 @@ export const ATTACHMENT_CATEGORY_LABELS_EN: Record<AttachmentCategory, string> =
   measurement_sheet: "Measurement Sheet",
   approval: "Approval",
   drawing: "Drawing",
+  signed_consultant_form: "Signed Consultant Form",
+  financial_claim_doc: "Financial Claim Doc (Restricted)",
   general: "General Document",
   other: "Other",
 };
@@ -80,6 +88,10 @@ export const ATTACHMENT_CATEGORY_BADGE_CLASSES: Record<
     "bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-200 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
   drawing:
     "bg-cyan-50 text-cyan-800 ring-1 ring-inset ring-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-200 dark:ring-cyan-400/30",
+  signed_consultant_form:
+    "bg-fuchsia-50 text-fuchsia-800 ring-1 ring-inset ring-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-200 dark:ring-fuchsia-400/30",
+  financial_claim_doc:
+    "bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-400/30",
   general:
     "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-500/20 dark:text-slate-200 dark:ring-slate-400/30",
   other:
@@ -109,7 +121,8 @@ export interface AttachmentRecord {
 }
 
 export function getCategoriesForEntity(
-  entityType: AttachmentEntityType
+  entityType: AttachmentEntityType,
+  role?: UserRole
 ): readonly AttachmentCategory[] {
   if (entityType === "site_daily_log") {
     return [
@@ -124,15 +137,59 @@ export function getCategoriesForEntity(
       "general",
     ];
   }
+  if (entityType === "inspection_request") {
+    const base: AttachmentCategory[] = [
+      "site_photo_before",
+      "site_photo_after",
+      "drawing",
+      "measurement_sheet",
+      "delivery_note",
+      "general",
+      "other",
+    ];
+    if (role !== "site_engineer") {
+      base.unshift("signed_consultant_form");
+    }
+    return base;
+  }
+  if (entityType === "project_delay") {
+    const base: AttachmentCategory[] = [
+      "general",
+      "site_photo_before",
+      "site_photo_after",
+      "approval",
+      "drawing",
+      "other",
+    ];
+    if (role && role !== "site_engineer" && role !== "procurement") {
+      base.push("financial_claim_doc");
+    }
+    return base;
+  }
   if (entityType === "actual_cost") {
     return ["invoice", "delivery_note", "measurement_sheet", "approval", "other", "general"];
   }
-  return ["approval", "invoice", "measurement_sheet", "drawing", "other", "general"];
+  if (entityType === "change_order") {
+    const base: AttachmentCategory[] = [
+      "approval",
+      "invoice",
+      "measurement_sheet",
+      "drawing",
+      "other",
+      "general",
+    ];
+    if (role && role !== "site_engineer" && role !== "procurement") {
+      base.push("financial_claim_doc");
+    }
+    return base;
+  }
+  return ["measurement_sheet", "approval", "invoice", "drawing", "other", "general"];
 }
 
 export function getAttachmentLockMode(
   entityType: AttachmentEntityType,
-  entityStatus: string | null | undefined
+  entityStatus: string | null | undefined,
+  options?: { commentsClosed?: boolean }
 ): AttachmentLockMode {
   const status = (entityStatus ?? "").trim().toLowerCase();
   if (!status) {
@@ -142,6 +199,21 @@ export function getAttachmentLockMode(
   if (entityType === "actual_cost") {
     if (status === "draft") return "writable";
     if (status === "submitted" || status === "approved") return "add_only";
+    return "locked";
+  }
+
+  if (entityType === "inspection_request") {
+    if (status === "draft") return "writable";
+    if (status === "submitted") return "add_only";
+    if (status === "approved_with_comments") {
+      return options?.commentsClosed ? "locked" : "add_only";
+    }
+    return "locked";
+  }
+
+  if (entityType === "project_delay") {
+    if (status === "open" || status === "under_review") return "writable";
+    if (status === "submitted_eot") return "add_only";
     return "locked";
   }
 
@@ -200,6 +272,8 @@ export function canRoleUploadEntityAttachments(
     case "change_order":
       return role === "admin" || role === "pm" || role === "tech_office";
     case "site_daily_log":
+    case "inspection_request":
+    case "project_delay":
       return (
         role === "admin" ||
         role === "pm" ||

@@ -109,20 +109,32 @@ export function IpcDetailClient({
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [attachmentCount, setAttachmentCount] = useState<number | null>(null);
+  const [measurementSheetCount, setMeasurementSheetCount] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
     const supabase = createSupabaseBrowserClient();
-    void supabase
-      .from("attachments")
-      .select("id", { count: "exact", head: true })
-      .eq("entity_type", "ipc")
-      .eq("entity_id", ipc.id)
-      .eq("status", "ready")
-      .is("deleted_at", null)
-      .then(({ count }) => {
-        if (active) setAttachmentCount(count ?? 0);
-      });
+    void Promise.all([
+      supabase
+        .from("attachments")
+        .select("id", { count: "exact", head: true })
+        .eq("entity_type", "ipc")
+        .eq("entity_id", ipc.id)
+        .eq("status", "ready")
+        .is("deleted_at", null),
+      supabase
+        .from("attachments")
+        .select("id", { count: "exact", head: true })
+        .eq("entity_type", "ipc")
+        .eq("entity_id", ipc.id)
+        .eq("category", "measurement_sheet")
+        .eq("status", "ready")
+        .is("deleted_at", null),
+    ]).then(([allRes, msRes]) => {
+      if (!active) return;
+      setAttachmentCount(allRes.count ?? 0);
+      setMeasurementSheetCount(msRes.count ?? 0);
+    });
     return () => {
       active = false;
     };
@@ -131,6 +143,8 @@ export function IpcDetailClient({
   // SQL maker-checker on IPC approval: non-admin creator cannot approve; admin IS exempt
   const isBlockedSelfApproval =
     userRole !== "admin" && ipc.created_by === currentUserId;
+  const isMissingMeasurementSheet =
+    ipc.status === "submitted" && measurementSheetCount === 0;
 
   const canSubmit = canCreate && ipc.status === "draft";
   const canReject =
@@ -156,6 +170,7 @@ export function IpcDetailClient({
         projectId,
         ipcId: ipc.id,
         nextStatus,
+        expectedStatus: ipc.status,
         reason: reason ?? null,
       });
 
@@ -189,7 +204,23 @@ export function IpcDetailClient({
               لا يمكن لغير مدير النظام اعتماد مستخلص قام بإنشائه بنفسه
             </span>
           ) : null}
-          {canDoApprove && attachmentCount === 0 ? (
+          {canDoApprove && isMissingMeasurementSheet ? (
+            <span
+              role="alert"
+              className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200"
+            >
+              <AlertTriangle className="h-3 w-3 shrink-0" />
+              <span>
+                لا يمكن الاعتماد بدون كشف حصر كميات (Measurement Sheet)
+              </span>
+              <a
+                href="#ipc-attachments-section"
+                className="underline hover:opacity-80"
+              >
+                رفع الآن
+              </a>
+            </span>
+          ) : canDoApprove && attachmentCount === 0 ? (
             <span
               role="status"
               className="inline-flex items-center gap-1 rounded-full border border-amber-300/70 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
@@ -221,11 +252,17 @@ export function IpcDetailClient({
             <button
               type="button"
               onClick={() => handleTransition("approved")}
-              disabled={isPending || isBlockedSelfApproval}
+              disabled={
+                isPending ||
+                isBlockedSelfApproval ||
+                isMissingMeasurementSheet
+              }
               title={
                 isBlockedSelfApproval
                   ? "لا يمكن لغير مدير النظام اعتماد مستخلص قام بإنشائه بنفسه"
-                  : undefined
+                  : isMissingMeasurementSheet
+                    ? "يجب إرفاق كشف حصر كميات (measurement_sheet) مكتمل قبل الاعتماد"
+                    : undefined
               }
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -573,12 +610,13 @@ export function IpcDetailClient({
       </article>
 
       {/* Attachments & Evidence — hidden on print */}
-      <div className="print:hidden">
+      {/* Attachments Section — hidden on print */}
+      <div id="ipc-attachments-section" className="print:hidden">
         <EntityAttachmentsPanel
           entityType="ipc"
           entityId={ipc.id}
           entityStatus={ipc.status}
-          defaultCategory="approval"
+          defaultCategory="measurement_sheet"
           currentUserId={currentUserId}
           userRole={userRole}
           canUpload={canRoleUploadEntityAttachments(userRole, "ipc")}
