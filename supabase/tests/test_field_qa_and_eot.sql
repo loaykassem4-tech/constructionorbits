@@ -91,8 +91,8 @@ BEGIN
     id, project_id, item_code, specialty, version_number, title, description,
     unit, contract_qty, contract_unit_price, budget_unit_cost
   ) VALUES
-    (v_boq1, v_p1, 'C-01', 'civil', 1, 'Concrete P1', 'Concrete works P1', 'm3', 100, 500, 400),
-    (v_boq2, v_p2, 'C-02', 'civil', 1, 'Concrete P2', 'Concrete works P2', 'm3', 100, 500, 400);
+    (v_boq1, v_p1, 'C-01', 'electrical', 1, 'Panel P1', 'Electrical works P1', 'No', 100, 500, 400),
+    (v_boq2, v_p2, 'C-02', 'electrical', 1, 'Panel P2', 'Electrical works P2', 'No', 100, 500, 400);
 
   INSERT INTO public.change_orders (
     id, project_id, co_number, description, schedule_impact_days, status, created_by
