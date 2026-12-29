@@ -41,22 +41,46 @@ DECLARE
   v_lock text;
 BEGIN
   -- --------------------------------------------------------------------------
-  -- Seed synthetic test users, projects, assignments, BOQ & change orders
+  -- Seed synthetic auth.users first (satisfies user_profiles_id_fkey),
+  -- then upsert user_profiles (handles any signup trigger cleanly),
+  -- plus projects, assignments, BOQ & change orders.
   -- --------------------------------------------------------------------------
+  INSERT INTO auth.users (
+    id,
+    aud,
+    role,
+    email,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at
+  ) VALUES
+    (v_admin, 'authenticated', 'authenticated', 'p8-admin-' || v_admin::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
+    (v_pm, 'authenticated', 'authenticated', 'p8-pm-' || v_pm::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
+    (v_se_assigned, 'authenticated', 'authenticated', 'p8-se1-' || v_se_assigned::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
+    (v_se_unassigned, 'authenticated', 'authenticated', 'p8-se2-' || v_se_unassigned::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
+    (v_finance, 'authenticated', 'authenticated', 'p8-fin-' || v_finance::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now()),
+    (v_procurement, 'authenticated', 'authenticated', 'p8-proc-' || v_procurement::text || '@test.local', '{}'::jsonb, '{}'::jsonb, now(), now())
+  ON CONFLICT (id) DO NOTHING;
+
   INSERT INTO public.user_profiles (id, full_name, role, is_active) VALUES
     (v_admin, 'P8 Admin', 'admin', true),
     (v_pm, 'P8 PM', 'pm', true),
     (v_se_assigned, 'P8 SE Assigned', 'site_engineer', true),
     (v_se_unassigned, 'P8 SE Unassigned', 'site_engineer', true),
     (v_finance, 'P8 Finance', 'finance', true),
-    (v_procurement, 'P8 Procurement', 'procurement', true);
+    (v_procurement, 'P8 Procurement', 'procurement', true)
+  ON CONFLICT (id) DO UPDATE SET
+    full_name = EXCLUDED.full_name,
+    role = EXCLUDED.role,
+    is_active = EXCLUDED.is_active;
 
   INSERT INTO public.projects (id, project_code, name, status) VALUES
     (v_p1, 'P8-T1-' || substr(v_p1::text, 1, 6), 'Phase 8 Test Project 1', 'active'),
     (v_p2, 'P8-T2-' || substr(v_p2::text, 1, 6), 'Phase 8 Test Project 2', 'active');
 
-  INSERT INTO public.user_project_assignments (user_id, project_id, assigned_from, assigned_to)
-  VALUES (v_se_assigned, v_p1, v_today - 1, NULL);
+  INSERT INTO public.user_project_assignments (user_id, project_id, assigned_from, assigned_to, updated_by)
+  VALUES (v_se_assigned, v_p1, v_today - 1, NULL, v_admin);
 
   INSERT INTO public.boq_items (id, project_id, version_number, item_code, title, unit, contract_qty, contract_unit_price)
   VALUES
