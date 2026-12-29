@@ -4,19 +4,20 @@ import { useMemo, useState } from "react";
 import { Package, Search } from "lucide-react";
 import { AddMaterialPriceModal } from "@/components/AddMaterialPriceModal";
 import { EmptyState } from "@/components/EmptyState";
+import { useLanguage } from "@/components/LanguageProvider";
 import { formatRiyadhDate, formatSAR, getMepSpecialtyLabel } from "@/lib/format";
 import type { MaterialPriceCatalogItem } from "@/lib/types";
 
 const DISCIPLINE_FILTERS = [
-  { value: "all", label: "كل التخصصات" },
-  { value: "electrical", label: "كهرباء" },
-  { value: "mechanical", label: "ميكانيكا" },
-  { value: "plumbing", label: "سباكة" },
-  { value: "fire_fighting", label: "مكافحة حريق" },
-  { value: "low_current", label: "تيار خفيف" },
-  { value: "civil", label: "مدني" },
-  { value: "finishing", label: "تشطيبات" },
-  { value: "general", label: "عام" },
+  { value: "all", ar: "كل التخصصات", en: "All Disciplines" },
+  { value: "electrical", ar: "كهرباء", en: "Electrical" },
+  { value: "mechanical", ar: "ميكانيكا", en: "Mechanical" },
+  { value: "plumbing", ar: "سباكة", en: "Plumbing" },
+  { value: "fire_fighting", ar: "مكافحة حريق", en: "Fire Fighting" },
+  { value: "low_current", ar: "تيار خفيف", en: "Low Current" },
+  { value: "civil", ar: "مدني", en: "Civil" },
+  { value: "finishing", ar: "تشطيبات", en: "Finishing" },
+  { value: "general", ar: "عام", en: "General" },
 ] as const;
 
 export function MaterialCatalogClient({
@@ -28,6 +29,8 @@ export function MaterialCatalogClient({
   canWrite: boolean;
   defaultDate: string;
 }) {
+  const { locale, isRtl } = useLanguage();
+  const isEn = locale === "en";
   const [search, setSearch] = useState("");
   const [discipline, setDiscipline] = useState("all");
   const [activeOnly, setActiveOnly] = useState(true);
@@ -50,25 +53,35 @@ export function MaterialCatalogClient({
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search
+              className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground ${
+                isRtl ? "right-3" : "left-3"
+              }`}
+            />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="بحث بالكود، الاسم، أو المورد..."
-              className="w-full rounded-xl border border-border bg-background py-2 pr-9 pl-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+              placeholder={
+                isEn
+                  ? "Search by code, name, or supplier..."
+                  : "بحث بالكود، الاسم، أو المورد..."
+              }
+              className={`w-full rounded-xl border border-border bg-background py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 ${
+                isRtl ? "pr-9 pl-3" : "pl-9 pr-3"
+              }`}
             />
           </div>
 
           <select
             value={discipline}
             onChange={(e) => setDiscipline(e.target.value)}
-            aria-label="تصفية حسب التخصص"
+            aria-label={isEn ? "Filter by discipline" : "تصفية حسب التخصص"}
             className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none"
           >
             {DISCIPLINE_FILTERS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {isEn ? opt.en : opt.ar}
               </option>
             ))}
           </select>
@@ -84,7 +97,7 @@ export function MaterialCatalogClient({
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            النشط فقط
+            {isEn ? "Active Only" : "النشط فقط"}
           </button>
           <button
             type="button"
@@ -95,7 +108,7 @@ export function MaterialCatalogClient({
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            السجل الكامل
+            {isEn ? "Full History" : "السجل الكامل"}
           </button>
         </div>
       </div>
@@ -103,31 +116,57 @@ export function MaterialCatalogClient({
       {filtered.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="لا توجد أسعار مواد مطابقة"
+          title={
+            isEn ? "No matching material prices" : "لا توجد أسعار مواد مطابقة"
+          }
           description={
             items.length === 0
-              ? "لم يتم تسجيل أي أسعار في كتالوج المواد حتى الآن."
-              : "جرب تعديل معايير البحث أو إظهار السجل الكامل."
+              ? isEn
+                ? "No prices have been added to the material catalog yet."
+                : "لم يتم تسجيل أي أسعار في كتالوج المواد حتى الآن."
+              : isEn
+                ? "Try adjusting your search filters or showing full history."
+                : "جرب تعديل معايير البحث أو إظهار السجل الكامل."
           }
         />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse text-right text-sm">
+            <table
+              className={`w-full min-w-[920px] border-collapse text-sm ${
+                isRtl ? "text-right" : "text-left"
+              }`}
+            >
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
-                  <th className="whitespace-nowrap px-4 py-3.5">كود المادة</th>
-                  <th className="min-w-[200px] px-4 py-3.5">اسم المادة</th>
-                  <th className="whitespace-nowrap px-4 py-3.5">التخصص</th>
-                  <th className="whitespace-nowrap px-4 py-3.5">الوحدة</th>
-                  <th className="whitespace-nowrap px-4 py-3.5">سعر الوحدة</th>
-                  <th className="whitespace-nowrap px-4 py-3.5">المورد</th>
                   <th className="whitespace-nowrap px-4 py-3.5">
-                    تاريخ السريان
+                    {isEn ? "Code" : "كود المادة"}
                   </th>
-                  <th className="whitespace-nowrap px-4 py-3.5">الحالة</th>
+                  <th className="min-w-[200px] px-4 py-3.5">
+                    {isEn ? "Material Name" : "اسم المادة"}
+                  </th>
+                  <th className="whitespace-nowrap px-4 py-3.5">
+                    {isEn ? "Discipline" : "التخصص"}
+                  </th>
+                  <th className="whitespace-nowrap px-4 py-3.5">
+                    {isEn ? "Unit" : "الوحدة"}
+                  </th>
+                  <th className="whitespace-nowrap px-4 py-3.5">
+                    {isEn ? "Unit Price" : "سعر الوحدة"}
+                  </th>
+                  <th className="whitespace-nowrap px-4 py-3.5">
+                    {isEn ? "Supplier" : "المورد"}
+                  </th>
+                  <th className="whitespace-nowrap px-4 py-3.5">
+                    {isEn ? "Effective Date" : "تاريخ السريان"}
+                  </th>
+                  <th className="whitespace-nowrap px-4 py-3.5">
+                    {isEn ? "Status" : "الحالة"}
+                  </th>
                   {canWrite ? (
-                    <th className="whitespace-nowrap px-4 py-3.5">إجراء</th>
+                    <th className="whitespace-nowrap px-4 py-3.5">
+                      {isEn ? "Action" : "إجراء"}
+                    </th>
                   ) : null}
                 </tr>
               </thead>
@@ -144,9 +183,13 @@ export function MaterialCatalogClient({
                     </td>
                     <td className="px-4 py-3.5">
                       <p className="font-medium text-foreground">
-                        {item.name_ar}
+                        {isEn && item.name_en ? item.name_en : item.name_ar}
                       </p>
-                      {item.name_en ? (
+                      {isEn && item.name_en ? (
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {item.name_ar}
+                        </p>
+                      ) : item.name_en ? (
                         <p
                           className="mt-0.5 text-xs text-muted-foreground"
                           dir="ltr"
@@ -156,19 +199,19 @@ export function MaterialCatalogClient({
                       ) : null}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-xs font-medium text-foreground">
-                      {getMepSpecialtyLabel(item.discipline)}
+                      {getMepSpecialtyLabel(item.discipline, locale)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
                       {item.unit}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 font-bold text-foreground tabular-nums">
-                      {formatSAR(item.unit_price)}
+                      {formatSAR(item.unit_price, undefined, locale)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
                       {item.supplier_name || "—"}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
-                      {formatRiyadhDate(item.effective_date, "—")}
+                      {formatRiyadhDate(item.effective_date, "—", locale)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">
                       <span
@@ -178,14 +221,20 @@ export function MaterialCatalogClient({
                             : "bg-muted text-muted-foreground ring-border"
                         }`}
                       >
-                        {item.is_active ? "نشط" : "مؤرشف"}
+                        {item.is_active
+                          ? isEn
+                            ? "Active"
+                            : "نشط"
+                          : isEn
+                            ? "Archived"
+                            : "مؤرشف"}
                       </span>
                     </td>
                     {canWrite ? (
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <AddMaterialPriceModal
                           defaultDate={defaultDate}
-                          triggerLabel="سعر جديد"
+                          triggerLabel={isEn ? "New Price" : "سعر جديد"}
                           triggerVariant="inline"
                           prefill={{
                             item_code: item.item_code,

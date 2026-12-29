@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { EntityAttachmentsPanel } from "./EntityAttachmentsPanel";
+import { useLanguage } from "@/components/LanguageProvider";
 import type { UserRole } from "@/lib/permissions";
 import {
   approveSiteDailyLog,
@@ -108,6 +109,8 @@ export function DailyLogsTable({
   capabilities: DailyLogsActionCapabilities;
 }) {
   const router = useRouter();
+  const { locale, isRtl } = useLanguage();
+  const isEn = locale === "en";
   const [confirmState, setConfirmState] = useState<PendingConfirmation | null>(
     null
   );
@@ -322,7 +325,7 @@ export function DailyLogsTable({
         className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
       >
         <Paperclip className="h-3.5 w-3.5 text-primary dark:text-accent" />
-        <span>المرفقات</span>
+        <span>{isEn ? "Attachments" : "المرفقات"}</span>
       </button>
     );
 
@@ -341,7 +344,7 @@ export function DailyLogsTable({
               boqItems={boqItems}
               defaultDate={defaultDate}
               existingDraft={log}
-              triggerLabel="تعديل"
+              triggerLabel={isEn ? "Edit" : "تعديل"}
               triggerVariant="inline"
               onSuccess={(msg) => setFeedback({ type: "success", message: msg })}
             />
@@ -358,7 +361,7 @@ export function DailyLogsTable({
               ) : (
                 <Send className="h-3.5 w-3.5" />
               )}
-              <span>تقديم للاعتماد</span>
+              <span>{isEn ? "Submit for Approval" : "تقديم للاعتماد"}</span>
             </button>
           ) : null}
         </div>
@@ -381,7 +384,7 @@ export function DailyLogsTable({
             ) : (
               <Send className="h-3.5 w-3.5" />
             )}
-            <span>تقديم للمراجعة</span>
+            <span>{isEn ? "Submit for Review" : "تقديم للمراجعة"}</span>
           </button>
         </div>
       );
@@ -394,7 +397,7 @@ export function DailyLogsTable({
           <div className="flex flex-wrap items-center gap-2">
             {attachmentsButton}
             <span className="text-xs font-medium text-warning">
-              بانتظار مراجع آخر
+              {isEn ? "Awaiting another reviewer" : "بانتظار مراجع آخر"}
             </span>
           </div>
         );
@@ -418,7 +421,7 @@ export function DailyLogsTable({
             ) : (
               <Check className="h-3.5 w-3.5" />
             )}
-            <span>اعتماد التقرير</span>
+            <span>{isEn ? "Approve Report" : "اعتماد التقرير"}</span>
           </button>
           <button
             type="button"
@@ -428,7 +431,7 @@ export function DailyLogsTable({
               isMobile ? "flex-1 py-2" : ""
             }`}
           >
-            <span>رفض</span>
+            <span>{isEn ? "Reject" : "رفض"}</span>
           </button>
         </div>
       );
@@ -441,8 +444,12 @@ export function DailyLogsTable({
     return (
       <EmptyState
         icon={ClipboardList}
-        title="لا توجد يوميات موقع مطابقة"
-        description="لم يتم العثور على تقارير يومية ضمن هذا التصنيف حالياً."
+        title={isEn ? "No matching daily logs" : "لا توجد يوميات موقع مطابقة"}
+        description={
+          isEn
+            ? "No daily reports were found under this filter."
+            : "لم يتم العثور على تقارير يومية ضمن هذا التصنيف حالياً."
+        }
       />
     );
   }
@@ -482,17 +489,35 @@ export function DailyLogsTable({
       {/* Desktop Table */}
       <div className="hidden overflow-hidden rounded-2xl border border-border bg-card shadow-xs md:block">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-right text-sm">
+          <table
+            className={`w-full border-collapse text-sm ${
+              isRtl ? "text-right" : "text-left"
+            }`}
+          >
             <thead>
               <tr className="border-b border-border bg-muted/60 text-xs font-semibold text-muted-foreground">
-                <th className="px-4 py-3.5">المشروع</th>
-                <th className="whitespace-nowrap px-4 py-3.5">تاريخ اليومية</th>
-                <th className="whitespace-nowrap px-4 py-3.5">العمالة</th>
-                <th className="whitespace-nowrap px-4 py-3.5">المصدر</th>
-                <th className="whitespace-nowrap px-4 py-3.5">الحالة</th>
-                <th className="px-4 py-3.5">الملاحظات والتفاصيل</th>
+                <th className="px-4 py-3.5">
+                  {isEn ? "Project" : "المشروع"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isEn ? "Log Date" : "تاريخ اليومية"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isEn ? "Labor" : "العمالة"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isEn ? "Source" : "المصدر"}
+                </th>
+                <th className="whitespace-nowrap px-4 py-3.5">
+                  {isEn ? "Status" : "الحالة"}
+                </th>
+                <th className="px-4 py-3.5">
+                  {isEn ? "Notes & Details" : "الملاحظات والتفاصيل"}
+                </th>
                 {showActionsColumn ? (
-                  <th className="whitespace-nowrap px-4 py-3.5">الإجراءات</th>
+                  <th className="whitespace-nowrap px-4 py-3.5">
+                    {isEn ? "Actions" : "الإجراءات"}
+                  </th>
                 ) : null}
               </tr>
             </thead>
@@ -504,7 +529,8 @@ export function DailyLogsTable({
                 >
                   <td className="px-4 py-4">
                     <p className="font-semibold text-foreground">
-                      {log.project_name || "مشروع غير محدد"}
+                      {log.project_name ||
+                        (isEn ? "Unspecified project" : "مشروع غير محدد")}
                     </p>
                     {log.project_code ? (
                       <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
@@ -513,10 +539,10 @@ export function DailyLogsTable({
                     ) : null}
                   </td>
                   <td className="whitespace-nowrap px-4 py-4 text-foreground">
-                    <div>{formatRiyadhDate(log.log_date)}</div>
-                    {formatRiyadhTime(log.created_at) ? (
+                    <div>{formatRiyadhDate(log.log_date, undefined, locale)}</div>
+                    {formatRiyadhTime(log.created_at, "", locale) ? (
                       <div className="mt-0.5 text-xs text-muted-foreground">
-                        {formatRiyadhTime(log.created_at)}
+                        {formatRiyadhTime(log.created_at, "", locale)}
                       </div>
                     ) : null}
                   </td>
@@ -525,17 +551,17 @@ export function DailyLogsTable({
                     log.labor_count !== undefined ? (
                       <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                         <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                        {formatNullableNumber(log.labor_count)}
+                        {formatNullableNumber(log.labor_count, "—", locale)}
                       </span>
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                    {getSourceChannelLabel(log.source_channel)}
+                    {getSourceChannelLabel(log.source_channel, locale)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-4">
-                    <LogStatusBadge status={log.status} />
+                    <LogStatusBadge status={log.status} locale={locale} />
                   </td>
                   <td className="max-w-md px-4 py-4">
                     {log.notes ? (
@@ -547,7 +573,8 @@ export function DailyLogsTable({
                     )}
                     {log.status === "rejected" && log.rejection_reason ? (
                       <p className="mt-2 rounded-lg border border-red-300/70 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                        سبب الرفض: {log.rejection_reason}
+                        {isEn ? "Rejection reason: " : "سبب الرفض: "}
+                        {log.rejection_reason}
                       </p>
                     ) : null}
                     {(log.executed_qty !== null ||
@@ -556,18 +583,24 @@ export function DailyLogsTable({
                       <div className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
                         {log.executed_qty !== null && (
                           <span className="rounded-md bg-muted px-2 py-0.5 tabular-nums text-foreground">
-                            المنفذ: {formatNullableNumber(log.executed_qty)}
+                            {isEn ? "Executed: " : "المنفذ: "}
+                            {formatNullableNumber(log.executed_qty, "—", locale)}
                           </span>
                         )}
                         {log.consultant_approved_qty !== null && (
                           <span className="rounded-md bg-muted px-2 py-0.5 tabular-nums text-foreground">
-                            معتمد الاستشاري:{" "}
-                            {formatNullableNumber(log.consultant_approved_qty)}
+                            {isEn ? "Consultant Approved: " : "معتمد الاستشاري: "}
+                            {formatNullableNumber(
+                              log.consultant_approved_qty,
+                              "—",
+                              locale
+                            )}
                           </span>
                         )}
                         {log.billed_qty !== null && (
                           <span className="rounded-md bg-muted px-2 py-0.5 tabular-nums text-foreground">
-                            المفوتر: {formatNullableNumber(log.billed_qty)}
+                            {isEn ? "Billed: " : "المفوتر: "}
+                            {formatNullableNumber(log.billed_qty, "—", locale)}
                           </span>
                         )}
                       </div>
@@ -595,30 +628,32 @@ export function DailyLogsTable({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-foreground">
-                  {log.project_name || "مشروع غير محدد"}
+                  {log.project_name ||
+                    (isEn ? "Unspecified project" : "مشروع غير محدد")}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {formatRiyadhDate(log.log_date)}
-                  {formatRiyadhTime(log.created_at)
-                    ? ` • ${formatRiyadhTime(log.created_at)}`
+                  {formatRiyadhDate(log.log_date, undefined, locale)}
+                  {formatRiyadhTime(log.created_at, "", locale)
+                    ? ` • ${formatRiyadhTime(log.created_at, "", locale)}`
                     : ""}{" "}
-                  • {getSourceChannelLabel(log.source_channel)}
+                  • {getSourceChannelLabel(log.source_channel, locale)}
                 </p>
               </div>
-              <LogStatusBadge status={log.status} />
+              <LogStatusBadge status={log.status} locale={locale} />
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1 rounded-lg bg-muted px-2.5 py-1 font-medium text-foreground tabular-nums">
                 <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                العمالة:{" "}
+                {isEn ? "Labor: " : "العمالة: "}
                 {log.labor_count !== null && log.labor_count !== undefined
-                  ? formatNullableNumber(log.labor_count)
+                  ? formatNullableNumber(log.labor_count, "—", locale)
                   : "—"}
               </span>
               {log.executed_qty !== null && (
                 <span className="rounded-lg bg-muted px-2.5 py-1 text-foreground tabular-nums">
-                  المنفذ: {formatNullableNumber(log.executed_qty)}
+                  {isEn ? "Executed: " : "المنفذ: "}
+                  {formatNullableNumber(log.executed_qty, "—", locale)}
                 </span>
               )}
             </div>

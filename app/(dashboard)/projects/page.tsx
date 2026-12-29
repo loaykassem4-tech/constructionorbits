@@ -116,15 +116,15 @@ function ProjectRow({
         </div>
       </td>
       <td className="whitespace-nowrap px-4 py-4 font-medium text-foreground tabular-nums">
-        {formatSAR(project.total_contract_value, "—")}
+        {formatSAR(project.total_contract_value, "—", locale)}
       </td>
       <td className="whitespace-nowrap px-4 py-4 font-medium text-foreground tabular-nums">
         {isBudgeted ? (
-          formatSAR(project.total_budget_bac, "—")
+          formatSAR(project.total_budget_bac, "—", locale)
         ) : (
           <span
             className="text-xs font-medium text-muted-foreground"
-            title={NOT_BUDGETED_LABEL_AR}
+            title={isEn ? "Not Budgeted (N/A)" : NOT_BUDGETED_LABEL_AR}
           >
             {NOT_BUDGETED_SHORT_AR}
           </span>
@@ -144,7 +144,8 @@ function ProjectRow({
         {formatBudgetDependentSAR(
           project.cost_variance_cv,
           project.total_budget_bac,
-          NOT_BUDGETED_SHORT_AR
+          NOT_BUDGETED_SHORT_AR,
+          locale
         )}
       </td>
       <td
@@ -155,7 +156,8 @@ function ProjectRow({
         {formatBudgetDependentSAR(
           project.schedule_variance_sv,
           project.total_budget_bac,
-          NOT_BUDGETED_SHORT_AR
+          NOT_BUDGETED_SHORT_AR,
+          locale
         )}
       </td>
       <td className="whitespace-nowrap px-4 py-4">
@@ -205,7 +207,7 @@ export default async function ProjectsPage() {
   const kpis = [
     {
       label: isEn ? "Total Contract Value" : "إجمالي قيمة العقود",
-      value: formatSAR(portfolio.totalContractValue, "—"),
+      value: formatSAR(portfolio.totalContractValue, "—", locale),
       icon: Briefcase,
       accent:
         "bg-sky-50 text-sky-800 ring-sky-300 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
@@ -216,7 +218,7 @@ export default async function ProjectsPage() {
     {
       label: isEn ? "Budget (BAC)" : "الميزانية (BAC)",
       value: portfolioHasBudget
-        ? formatSAR(portfolio.totalBudgetBac, "—")
+        ? formatSAR(portfolio.totalBudgetBac, "—", locale)
         : isEn
           ? "Not Budgeted (N/A)"
           : NOT_BUDGETED_LABEL_AR,
@@ -235,7 +237,9 @@ export default async function ProjectsPage() {
       label: isEn ? "Earned Value (EV)" : "القيمة المكتسبة (EV)",
       value: formatBudgetDependentSAR(
         portfolio.totalEv,
-        portfolio.totalBudgetBac
+        portfolio.totalBudgetBac,
+        undefined,
+        locale
       ),
       icon: TrendingUp,
       accent:
@@ -250,7 +254,7 @@ export default async function ProjectsPage() {
     },
     {
       label: isEn ? "Actual Cost (AC)" : "التكلفة الفعلية (AC)",
-      value: formatSAR(portfolio.totalAc, "—"),
+      value: formatSAR(portfolio.totalAc, "—", locale),
       icon: Receipt,
       accent:
         "bg-amber-50 text-amber-800 ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
@@ -281,7 +285,7 @@ export default async function ProjectsPage() {
         ) : null}
       </div>
 
-      <AlertRadar data={radarData} />
+      <AlertRadar data={radarData} locale={locale} />
 
       {error ? (
         <ErrorBanner message={error} />

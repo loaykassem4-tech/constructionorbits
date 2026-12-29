@@ -314,33 +314,37 @@ export function DelaysClient({
                     <td className="px-4 py-3">
                       <p className="font-semibold text-foreground">{row.title}</p>
                       <p className="text-[11px] text-muted-foreground">
-                        {DELAY_CAUSE_LABELS[row.cause_category].ar}
+                        {isRtl
+                          ? DELAY_CAUSE_LABELS[row.cause_category].ar
+                          : DELAY_CAUSE_LABELS[row.cause_category].en}
                       </p>
                     </td>
                     <td className="px-4 py-3 tabular-nums text-foreground">
-                      <div>{formatRiyadhDate(row.notice_due_date)}</div>
+                      <div>
+                        {formatRiyadhDate(row.notice_due_date, undefined, locale)}
+                      </div>
                       {urgency === "overdue" ? (
                         <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-500/15 dark:text-red-200">
                           <AlertTriangle className="h-3 w-3" />
-                          {tFieldQa("notice_overdue_badge")}
+                          {tFieldQa("notice_overdue_badge", locale)}
                         </span>
                       ) : urgency === "due_soon" ? (
                         <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200">
                           <AlertTriangle className="h-3 w-3" />
-                          {tFieldQa("notice_due_soon_badge")}
+                          {tFieldQa("notice_due_soon_badge", locale)}
                         </span>
                       ) : null}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-foreground">
                       {row.claimed_eot_days} /{" "}
                       {row.approved_eot_days === null ? "—" : row.approved_eot_days}{" "}
-                      يوم
+                      {isRtl ? "يوم" : "d"}
                     </td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
                       >
-                        {statusMeta.ar}
+                        {isRtl ? statusMeta.ar : statusMeta.en}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -349,7 +353,7 @@ export function DelaysClient({
                         className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-foreground hover:bg-muted"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        <span>التفاصيل</span>
+                        <span>{isRtl ? "التفاصيل" : "Details"}</span>
                       </Link>
                     </td>
                   </tr>
@@ -386,13 +390,13 @@ export function DelaysClient({
           >
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <h2 className="text-base font-bold text-foreground">
-                {tFieldQa("new_delay")}
+                {tFieldQa("new_delay", locale)}
               </h2>
               <button
                 type="button"
                 onClick={() => !isPending && setCreateOpen(false)}
                 className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
-                aria-label="إغلاق"
+                aria-label={isRtl ? "إغلاق" : "Close"}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -411,7 +415,9 @@ export function DelaysClient({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold">المشروع *</label>
+                  <label className="mb-1 block font-semibold">
+                    {isRtl ? "المشروع *" : "Project *"}
+                  </label>
                   <select
                     required
                     value={projectId}
@@ -430,7 +436,9 @@ export function DelaysClient({
                 </div>
 
                 <div>
-                  <label className="mb-1 block font-semibold">النوع *</label>
+                  <label className="mb-1 block font-semibold">
+                    {isRtl ? "النوع *" : "Type *"}
+                  </label>
                   <select
                     value={recordType}
                     onChange={(e) =>
@@ -438,14 +446,20 @@ export function DelaysClient({
                     }
                     className="w-full rounded-xl border border-border bg-background px-3 py-2"
                   >
-                    <option value="delay_event">حدث تأخير (DE)</option>
-                    <option value="site_instruction">توجيه موقعي (SI)</option>
+                    <option value="delay_event">
+                      {isRtl ? "حدث تأخير (DE)" : "Delay Event (DE)"}
+                    </option>
+                    <option value="site_instruction">
+                      {isRtl ? "توجيه موقعي (SI)" : "Site Instruction (SI)"}
+                    </option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold">العنوان *</label>
+                <label className="mb-1 block font-semibold">
+                  {isRtl ? "العنوان *" : "Title *"}
+                </label>
                 <input
                   required
                   maxLength={250}
@@ -456,7 +470,9 @@ export function DelaysClient({
               </div>
 
               <div>
-                <label className="mb-1 block font-semibold">الوصف *</label>
+                <label className="mb-1 block font-semibold">
+                  {isRtl ? "الوصف *" : "Description *"}
+                </label>
                 <textarea
                   required
                   rows={3}
@@ -469,7 +485,9 @@ export function DelaysClient({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold">سبب التأخير *</label>
+                  <label className="mb-1 block font-semibold">
+                    {isRtl ? "سبب التأخير *" : "Cause Category *"}
+                  </label>
                   <select
                     value={causeCategory}
                     onChange={(e) =>
@@ -479,13 +497,17 @@ export function DelaysClient({
                   >
                     {DELAY_CAUSE_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
-                        {DELAY_CAUSE_LABELS[c].ar}
+                        {isRtl
+                          ? DELAY_CAUSE_LABELS[c].ar
+                          : DELAY_CAUSE_LABELS[c].en}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold">الجهة المُصدِرة</label>
+                  <label className="mb-1 block font-semibold">
+                    {isRtl ? "الجهة المُصدِرة" : "Issued By"}
+                  </label>
                   <input
                     value={issuedByName}
                     onChange={(e) => setIssuedByName(e.target.value)}
@@ -496,7 +518,9 @@ export function DelaysClient({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-semibold">تاريخ البداية *</label>
+                  <label className="mb-1 block font-semibold">
+                    {isRtl ? "تاريخ البداية *" : "Start Date *"}
+                  </label>
                   <input
                     type="date"
                     required
@@ -506,7 +530,9 @@ export function DelaysClient({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold">تاريخ العلم *</label>
+                  <label className="mb-1 block font-semibold">
+                    {isRtl ? "تاريخ العلم *" : "Awareness Date *"}
+                  </label>
                   <input
                     type="date"
                     required
@@ -520,7 +546,7 @@ export function DelaysClient({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold">
-                    مهلة الإشعار (يوم)
+                    {isRtl ? "مهلة الإشعار (يوم)" : "Notice Period (days)"}
                   </label>
                   <input
                     type="number"
@@ -533,7 +559,7 @@ export function DelaysClient({
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold">
-                    أيام التمديد المطالب بها
+                    {isRtl ? "أيام التمديد المطالب بها" : "Claimed EOT Days"}
                   </label>
                   <input
                     type="number"
@@ -551,20 +577,26 @@ export function DelaysClient({
                   checked={costImpactFlag}
                   onChange={(e) => setCostImpactFlag(e.target.checked)}
                 />
-                <span>يوجد أثر تكلفة محتمل</span>
+                <span>
+                  {isRtl
+                    ? "يوجد أثر تكلفة محتمل"
+                    : "Potential cost impact"}
+                </span>
               </label>
 
               {canLinkChangeOrder && filteredCos.length > 0 ? (
                 <div>
                   <label className="mb-1 block font-semibold">
-                    ربط بأمر تغيير (اختياري)
+                    {isRtl
+                      ? "ربط بأمر تغيير (اختياري)"
+                      : "Link to Change Order (optional)"}
                   </label>
                   <select
                     value={changeOrderId}
                     onChange={(e) => setChangeOrderId(e.target.value)}
                     className="w-full rounded-xl border border-border bg-background px-3 py-2"
                   >
-                    <option value="">بدون ربط</option>
+                    <option value="">{isRtl ? "بدون ربط" : "Unlinked"}</option>
                     {filteredCos.map((co) => (
                       <option key={co.id} value={co.id}>
                         {co.co_number} — {co.description}
@@ -582,7 +614,7 @@ export function DelaysClient({
                 disabled={isPending}
                 className="rounded-xl border border-border px-4 py-2 text-xs font-semibold hover:bg-muted"
               >
-                إلغاء
+                {isRtl ? "إلغاء" : "Cancel"}
               </button>
               <button
                 type="submit"
@@ -590,7 +622,7 @@ export function DelaysClient({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-50"
               >
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                <span>حفظ</span>
+                <span>{isRtl ? "حفظ" : "Save"}</span>
               </button>
             </div>
           </form>

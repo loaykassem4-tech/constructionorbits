@@ -11,30 +11,35 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import type { AlertRadarData, AlertRadarSeverity } from "@/lib/data";
+import type { Locale } from "@/lib/i18n";
 
-function getSeverityMeta(severity: AlertRadarSeverity): {
+function getSeverityMeta(
+  severity: AlertRadarSeverity,
+  locale: Locale = "ar"
+): {
   label: string;
   badgeClass: string;
   icon: typeof AlertOctagon;
 } {
+  const isEn = locale === "en";
   switch (severity) {
     case "critical":
       return {
-        label: "حرج",
+        label: isEn ? "Critical" : "حرج",
         badgeClass:
           "bg-red-50 text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30",
         icon: AlertOctagon,
       };
     case "warning":
       return {
-        label: "تنبيه",
+        label: isEn ? "Warning" : "تنبيه",
         badgeClass:
           "bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
         icon: AlertTriangle,
       };
     default:
       return {
-        label: "للمتابعة",
+        label: isEn ? "Info" : "للمتابعة",
         badgeClass:
           "bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-300 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
         icon: Info,
@@ -53,10 +58,29 @@ function getSourceIcon(key: "daily_logs" | "boq_margin" | "procurement") {
   }
 }
 
-export function AlertRadarSkeleton() {
+function getSourceLabel(
+  key: "daily_logs" | "boq_margin" | "procurement",
+  fallbackLabel: string,
+  locale: Locale = "ar"
+): string {
+  if (locale === "ar") return fallbackLabel;
+  switch (key) {
+    case "daily_logs":
+      return "Daily Logs";
+    case "boq_margin":
+      return "BOQ Margin";
+    case "procurement":
+      return "Procurement";
+    default:
+      return fallbackLabel;
+  }
+}
+
+export function AlertRadarSkeleton({ locale = "ar" }: { locale?: Locale }) {
+  const isEn = locale === "en";
   return (
     <section
-      aria-label="جارٍ تحميل رادار التنبيهات"
+      aria-label={isEn ? "Loading Alert Radar" : "جارٍ تحميل رادار التنبيهات"}
       aria-busy="true"
       className="rounded-2xl border border-border bg-card p-5 shadow-xs"
     >
@@ -79,12 +103,16 @@ export function AlertRadarSkeleton() {
 export function AlertRadar({
   data,
   isLoading = false,
+  locale = "ar",
 }: {
   data: AlertRadarData;
   isLoading?: boolean;
+  locale?: Locale;
 }) {
+  const isEn = locale === "en";
+
   if (isLoading) {
-    return <AlertRadarSkeleton />;
+    return <AlertRadarSkeleton locale={locale} />;
   }
 
   // State 3: Full load failure
@@ -92,18 +120,21 @@ export function AlertRadar({
     return (
       <section
         role="alert"
-        aria-label="رادار التنبيهات"
+        aria-label={isEn ? "Alert Radar" : "رادار التنبيهات"}
         className="rounded-2xl border border-red-300 bg-red-50 p-5 text-red-900 shadow-xs dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
       >
         <div className="flex items-start gap-3">
           <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
           <div className="min-w-0">
             <h2 className="text-sm font-bold">
-              تعذّر تحميل رادار التنبيهات
+              {isEn
+                ? "Unable to load Alert Radar"
+                : "تعذّر تحميل رادار التنبيهات"}
             </h2>
             <p className="mt-1 text-xs leading-relaxed opacity-90">
-              لم نتمكن من قراءة مؤشرات التنبيهات من الخادم حالياً. يُرجى تحديث
-              الصفحة لإعادة المحاولة.
+              {isEn
+                ? "Could not load alert indicators from the server right now. Please refresh the page to retry."
+                : "لم نتمكن من قراءة مؤشرات التنبيهات من الخادم حالياً. يُرجى تحديث الصفحة لإعادة المحاولة."}
             </p>
           </div>
         </div>
@@ -115,7 +146,7 @@ export function AlertRadar({
   if (data.status === "ok" && data.totalAlerts === 0) {
     return (
       <section
-        aria-label="رادار التنبيهات"
+        aria-label={isEn ? "Alert Radar" : "رادار التنبيهات"}
         className="rounded-2xl border border-emerald-300/80 bg-emerald-50/70 p-4 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/10"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -125,10 +156,14 @@ export function AlertRadar({
             </div>
             <div>
               <h2 className="text-sm font-bold text-emerald-950 dark:text-emerald-100">
-                رادار التنبيهات — لا توجد تنبيهات حرجة حالياً
+                {isEn
+                  ? "Alert Radar — No critical alerts right now"
+                  : "رادار التنبيهات — لا توجد تنبيهات حرجة حالياً"}
               </h2>
               <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-200/80">
-                جميع المؤشرات ضمن نطاق صلاحياتك مستقرة ولا تتطلب تدخلاً فورياً.
+                {isEn
+                  ? "All indicators within your role scope are stable and need no immediate action."
+                  : "جميع المؤشرات ضمن نطاق صلاحياتك مستقرة ولا تتطلب تدخلاً فورياً."}
               </p>
             </div>
           </div>
@@ -139,7 +174,7 @@ export function AlertRadar({
                 key={src.key}
                 className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/80 bg-card/80 px-2.5 py-1 text-[11px] font-semibold text-foreground tabular-nums dark:border-emerald-500/30"
               >
-                <span>{src.label}:</span>
+                <span>{getSourceLabel(src.key, src.label, locale)}:</span>
                 <span className="text-emerald-800 dark:text-emerald-300">0</span>
               </span>
             ))}
@@ -152,7 +187,7 @@ export function AlertRadar({
   // State 4 (Partial) or Active Alerts
   return (
     <section
-      aria-label="رادار التنبيهات"
+      aria-label={isEn ? "Alert Radar" : "رادار التنبيهات"}
       className="rounded-2xl border border-border bg-card p-5 shadow-xs"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
@@ -163,14 +198,18 @@ export function AlertRadar({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-bold text-foreground">
-                رادار التنبيهات
+                {isEn ? "Alert Radar" : "رادار التنبيهات"}
               </h2>
               <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold tabular-nums text-amber-950 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
-                {data.totalAlerts} تنبيه
+                {isEn
+                  ? `${data.totalAlerts} ${data.totalAlerts === 1 ? "alert" : "alerts"}`
+                  : `${data.totalAlerts} تنبيه`}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              مرتّبة حسب الأولوية والخطورة ضمن نطاق صلاحياتك الحالية.
+              {isEn
+                ? "Sorted by priority and severity within your current access scope."
+                : "مرتّبة حسب الأولوية والخطورة ضمن نطاق صلاحياتك الحالية."}
             </p>
           </div>
         </div>
@@ -192,9 +231,9 @@ export function AlertRadar({
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{src.label}:</span>
+                <span>{getSourceLabel(src.key, src.label, locale)}:</span>
                 <span className="font-bold tabular-nums">
-                  {hasError ? "تعذّر" : src.count}
+                  {hasError ? (isEn ? "Error" : "تعذّر") : src.count}
                 </span>
               </div>
             );
@@ -210,8 +249,9 @@ export function AlertRadar({
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <span>
-            تحميل جزئي: تعذّر جلب بيانات ({data.failedSources.join("، ")}).
-            النتائج المعروضة أدناه لا تشمل المصادر المتعثّرة.
+            {isEn
+              ? `Partial load: failed to fetch (${data.failedSources.join(", ")}). Results below exclude failed sources.`
+              : `تحميل جزئي: تعذّر جلب بيانات (${data.failedSources.join("، ")}). النتائج المعروضة أدناه لا تشمل المصادر المتعثّرة.`}
           </span>
         </div>
       ) : null}
@@ -220,7 +260,7 @@ export function AlertRadar({
       {data.items.length > 0 ? (
         <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2">
           {data.items.map((item) => {
-            const meta = getSeverityMeta(item.severity);
+            const meta = getSeverityMeta(item.severity, locale);
             const SevIcon = meta.icon;
             return (
               <Link
@@ -245,7 +285,9 @@ export function AlertRadar({
                   </p>
                 </div>
                 <ArrowLeft
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-0.5 group-hover:text-primary dark:group-hover:text-accent"
+                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:text-primary dark:group-hover:text-accent ${
+                    isEn ? "rotate-180 group-hover:translate-x-0.5" : "group-hover:-translate-x-0.5"
+                  }`}
                   aria-hidden="true"
                 />
               </Link>

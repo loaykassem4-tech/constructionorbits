@@ -30,6 +30,7 @@ import {
   type PaymentSource,
 } from "@/lib/custodies";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useLanguage } from "@/components/LanguageProvider";
 import {
   getCustodyHolderExportColumns,
   getCustodyLedgerExportColumns,
@@ -72,6 +73,8 @@ export function CustodiesClient({
   canWrite: boolean;
 }) {
   const router = useRouter();
+  const { locale } = useLanguage();
+  const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
   const [activeForm, setActiveForm] = useState<
     "none" | "holder" | "advance" | "expense" | "payroll"
@@ -304,27 +307,31 @@ export function CustodiesClient({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
           <p className="text-xs font-medium text-muted-foreground">
-            إجمالي العُهَد المصروفة
+            {isEn ? "Total Custodies Issued" : "إجمالي العُهَد المصروفة"}
           </p>
           <p className="mt-2 text-2xl font-bold text-foreground tabular-nums">
-            {formatSAR(totalIssued, "0")}
+            {formatSAR(totalIssued, "0", locale)}
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
           <p className="text-xs font-medium text-muted-foreground">
-            صافي الرصيد المتاح للتصفية
+            {isEn
+              ? "Net Available Balance for Settlement"
+              : "صافي الرصيد المتاح للتصفية"}
           </p>
           <p
             className={`mt-2 text-2xl font-bold tabular-nums ${
               totalBalance < 0 ? "text-danger" : "text-emerald-700 dark:text-emerald-300"
             }`}
           >
-            {formatSAR(totalBalance, "0")}
+            {formatSAR(totalBalance, "0", locale)}
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
           <p className="text-xs font-medium text-muted-foreground">
-            عُهَد برصيد سالب (مستحق للمشرف)
+            {isEn
+              ? "Negative Balances (Due to Supervisor)"
+              : "عُهَد برصيد سالب (مستحق للمشرف)"}
           </p>
           <p className="mt-2 text-2xl font-bold text-warning tabular-nums">
             {negativeHoldersCount}
@@ -343,7 +350,7 @@ export function CustodiesClient({
             className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold hover:bg-muted"
           >
             <Plus className="h-4 w-4" />
-            <span>مشرف عهدة جديد</span>
+            <span>{isEn ? "New Custody Holder" : "مشرف عهدة جديد"}</span>
           </button>
           <button
             type="button"
@@ -353,7 +360,9 @@ export function CustodiesClient({
             className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover"
           >
             <Wallet className="h-4 w-4" />
-            <span>صرف عهدة / حركة رصيد</span>
+            <span>
+              {isEn ? "Issue Custody / Balance Tx" : "صرف عهدة / حركة رصيد"}
+            </span>
           </button>
           <button
             type="button"
@@ -363,7 +372,11 @@ export function CustodiesClient({
             className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold hover:bg-muted"
           >
             <Receipt className="h-4 w-4 text-warning" />
-            <span>تسجيل مصروف ميداني (مع الضريبة)</span>
+            <span>
+              {isEn
+                ? "Record Field Expense (with VAT)"
+                : "تسجيل مصروف ميداني (مع الضريبة)"}
+            </span>
           </button>
           <button
             type="button"
@@ -373,7 +386,11 @@ export function CustodiesClient({
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-200"
           >
             <Banknote className="h-4 w-4" />
-            <span>سداد كشف أجور معتمد (كاش فقط)</span>
+            <span>
+              {isEn
+                ? "Pay Approved Payroll (Cash Only)"
+                : "سداد كشف أجور معتمد (كاش فقط)"}
+            </span>
           </button>
         </div>
       ) : null}

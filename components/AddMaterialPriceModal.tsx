@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { addMaterialCatalogPriceAction } from "@/app/(dashboard)/materials/actions";
+import { useLanguage } from "@/components/LanguageProvider";
 import { formatSAR } from "@/lib/format";
 import { parseNonNegativeNumber } from "@/lib/number-input";
 
@@ -28,7 +29,7 @@ const DISCIPLINE_OPTIONS = [
 export function AddMaterialPriceModal({
   defaultDate,
   prefill,
-  triggerLabel = "إضافة سعر مادة",
+  triggerLabel,
   triggerVariant = "primary",
 }: {
   defaultDate: string;
@@ -43,6 +44,10 @@ export function AddMaterialPriceModal({
   triggerLabel?: string;
   triggerVariant?: "primary" | "inline";
 }) {
+  const { locale } = useLanguage();
+  const isEn = locale === "en";
+  const resolvedTrigger =
+    triggerLabel ?? (isEn ? "Add Material Price" : "إضافة سعر مادة");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -155,7 +160,7 @@ export function AddMaterialPriceModal({
           }
         >
           <Plus className={triggerVariant === "inline" ? "h-3.5 w-3.5" : "h-4 w-4"} />
-          <span>{triggerLabel}</span>
+          <span>{resolvedTrigger}</span>
         </button>
 
         {notice && triggerVariant === "primary" ? (
@@ -201,11 +206,18 @@ export function AddMaterialPriceModal({
                     id="add-material-price-modal-title"
                     className="text-base font-bold text-slate-900"
                   >
-                    {prefill ? "تحديث سعر مادة (سجل جديد)" : "إضافة سعر مادة إلى الكتالوج"}
+                    {prefill
+                      ? isEn
+                        ? "Update Material Price (New Record)"
+                        : "تحديث سعر مادة (سجل جديد)"
+                      : isEn
+                        ? "Add Material Price to Catalog"
+                        : "إضافة سعر مادة إلى الكتالوج"}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    كتالوج الأسعار للإضافة فقط؛ يتم حفظ كل سعر جديد بتاريخ سريان
-                    مستقل دون تعديل الأسعار التاريخية.
+                    {isEn
+                      ? "The price catalog is append-only; each new price is saved with its own effective date without overwriting history."
+                      : "كتالوج الأسعار للإضافة فقط؛ يتم حفظ كل سعر جديد بتاريخ سريان مستقل دون تعديل الأسعار التاريخية."}
                   </p>
                 </div>
               </div>
@@ -214,7 +226,7 @@ export function AddMaterialPriceModal({
                 onClick={closeModal}
                 disabled={isPending}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
-                aria-label="إغلاق"
+                aria-label={isEn ? "Close" : "إغلاق"}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -424,7 +436,7 @@ export function AddMaterialPriceModal({
                   disabled={isPending}
                   className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
-                  إلغاء
+                  {isEn ? "Cancel" : "إلغاء"}
                 </button>
                 <button
                   type="submit"
@@ -434,12 +446,12 @@ export function AddMaterialPriceModal({
                   {isPending ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>جاري الحفظ...</span>
+                      <span>{isEn ? "Saving..." : "جاري الحفظ..."}</span>
                     </>
                   ) : (
                     <>
                       <Plus className="h-3.5 w-3.5" />
-                      <span>حفظ السعر</span>
+                      <span>{isEn ? "Save Price" : "حفظ السعر"}</span>
                     </>
                   )}
                 </button>

@@ -27,6 +27,7 @@ import {
   type ImportRowBadge,
 } from "@/lib/accounts-workbook-parser";
 import type { ExpenseVatMode, PaymentSource } from "@/lib/custodies";
+import { useLanguage } from "@/components/LanguageProvider";
 import { downloadCsv, type TabularColumn } from "@/lib/export-tabular";
 import { formatSAR } from "@/lib/format";
 import type { ProjectOption } from "@/lib/types";
@@ -75,6 +76,8 @@ export function AccountsWorkbookImporter({
   existingHolders?: ExistingCustodyHolderRef[];
 }) {
   const router = useRouter();
+  const { locale } = useLanguage();
+  const isEn = locale === "en";
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [defaultProjectId, setDefaultProjectId] = useState(
@@ -375,11 +378,14 @@ export function AccountsWorkbookImporter({
           <FileSpreadsheet className="mt-0.5 h-5 w-5 text-primary dark:text-accent" />
           <div>
             <h2 className="text-base font-bold text-foreground">
-              مستورد دفتر حسابات الموقع (.xlsx)
+              {isEn
+                ? "Site Accounts Workbook Importer (.xlsx)"
+                : "مستورد دفتر حسابات الموقع (.xlsx)"}
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              تحليل محلي آمن من المتصفح (حتى 10 ميجابايت / 5,000 صف للورقة). لا
-              يتم الحفظ تلقائياً؛ كشوف الأجور تُنشأ كمسودة (Draft) فقط.
+              {isEn
+                ? "Safe client-side browser parsing (up to 10 MB / 5,000 rows per sheet). Nothing is saved automatically; payroll sheets are created as Draft only."
+                : "تحليل محلي آمن من المتصفح (حتى 10 ميجابايت / 5,000 صف للورقة). لا يتم الحفظ تلقائياً؛ كشوف الأجور تُنشأ كمسودة (Draft) فقط."}
             </p>
           </div>
         </div>
@@ -388,7 +394,9 @@ export function AccountsWorkbookImporter({
       {/* Controls */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="space-y-1 text-xs">
-          <span className="font-semibold text-foreground">المشروع الافتراضي</span>
+          <span className="font-semibold text-foreground">
+            {isEn ? "Default Project" : "المشروع الافتراضي"}
+          </span>
           <select
             value={defaultProjectId}
             onChange={(e) => setDefaultProjectId(e.target.value)}
@@ -404,21 +412,31 @@ export function AccountsWorkbookImporter({
 
         <label className="space-y-1 text-xs">
           <span className="font-semibold text-foreground">
-            وضع الضريبة الافتراضي (للمصروفات)
+            {isEn
+              ? "Default VAT Mode (Expenses)"
+              : "وضع الضريبة الافتراضي (للمصروفات)"}
           </span>
           <select
             value={defaultVatMode}
             onChange={(e) => setDefaultVatMode(e.target.value as ExpenseVatMode)}
             className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
           >
-            <option value="exempt">معفى / بدون ضريبة (0%)</option>
-            <option value="inclusive">شامل الضريبة (15%)</option>
-            <option value="exclusive">غير شامل الضريبة (+15%)</option>
+            <option value="exempt">
+              {isEn ? "Exempt / No VAT (0%)" : "معفى / بدون ضريبة (0%)"}
+            </option>
+            <option value="inclusive">
+              {isEn ? "VAT Inclusive (15%)" : "شامل الضريبة (15%)"}
+            </option>
+            <option value="exclusive">
+              {isEn ? "VAT Exclusive (+15%)" : "غير شامل الضريبة (+15%)"}
+            </option>
           </select>
         </label>
 
         <label className="space-y-1 text-xs">
-          <span className="font-semibold text-foreground">مصدر الدفع</span>
+          <span className="font-semibold text-foreground">
+            {isEn ? "Payment Source" : "مصدر الدفع"}
+          </span>
           <select
             value={defaultPaySource}
             onChange={(e) =>
@@ -426,22 +444,30 @@ export function AccountsWorkbookImporter({
             }
             className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
           >
-            <option value="employee_custody">عهدة مشرف</option>
-            <option value="company_account">حساب الشركة</option>
+            <option value="employee_custody">
+              {isEn ? "Employee Custody" : "عهدة مشرف"}
+            </option>
+            <option value="company_account">
+              {isEn ? "Company Account" : "حساب الشركة"}
+            </option>
           </select>
         </label>
 
         <label className="space-y-1 text-xs">
-          <span className="font-semibold text-foreground">حامل العهدة</span>
+          <span className="font-semibold text-foreground">
+            {isEn ? "Custody Holder" : "حامل العهدة"}
+          </span>
           <select
             value={defaultHolderId}
             onChange={(e) => setDefaultHolderId(e.target.value)}
             className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground"
           >
-            <option value="">— اختر المشرف —</option>
+            <option value="">
+              {isEn ? "— Select Holder —" : "— اختر المشرف —"}
+            </option>
             {existingHolders.map((h) => (
               <option key={h.custody_holder_id} value={h.custody_holder_id}>
-                {h.full_name} ({formatSAR(h.current_balance)})
+                {h.full_name} ({formatSAR(h.current_balance, undefined, locale)})
               </option>
             ))}
           </select>
@@ -463,7 +489,15 @@ export function AccountsWorkbookImporter({
           className="inline-flex items-center gap-2 rounded-xl border border-dashed border-primary/50 bg-primary/5 px-4 py-2.5 text-xs font-semibold text-primary hover:bg-primary/10 dark:text-accent"
         >
           <Upload className="h-4 w-4" />
-          <span>{fileName ? `تغيير الملف (${fileName})` : "اختيار ملف .xlsx للمعاينة"}</span>
+          <span>
+            {fileName
+              ? isEn
+                ? `Change file (${fileName})`
+                : `تغيير الملف (${fileName})`
+              : isEn
+                ? "Choose .xlsx file to preview"
+                : "اختيار ملف .xlsx للمعاينة"}
+          </span>
         </button>
         {fileSha256 ? (
           <span className="text-[11px] text-muted-foreground font-mono">

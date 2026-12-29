@@ -283,14 +283,22 @@ export function InspectionsClient({
                       </p>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {INSPECTION_DISCIPLINE_LABELS[row.discipline].ar}
+                      {isRtl
+                        ? INSPECTION_DISCIPLINE_LABELS[row.discipline].ar
+                        : INSPECTION_DISCIPLINE_LABELS[row.discipline].en}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-foreground">
-                      <div>{formatRiyadhDate(row.required_inspection_date)}</div>
+                      <div>
+                        {formatRiyadhDate(
+                          row.required_inspection_date,
+                          undefined,
+                          locale
+                        )}
+                      </div>
                       {overdue ? (
                         <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30">
                           <AlertTriangle className="h-3 w-3" />
-                          {tFieldQa("overdue_inspection")}
+                          {tFieldQa("overdue_inspection", locale)}
                         </span>
                       ) : null}
                     </td>
@@ -299,11 +307,11 @@ export function InspectionsClient({
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
                         >
-                          {statusMeta.ar}
+                          {isRtl ? statusMeta.ar : statusMeta.en}
                         </span>
                         {openComments ? (
                           <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
-                            {tFieldQa("open_comments_badge")}
+                            {tFieldQa("open_comments_badge", locale)}
                           </span>
                         ) : null}
                       </div>
@@ -314,7 +322,7 @@ export function InspectionsClient({
                         className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-semibold text-foreground hover:bg-muted"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        <span>التفاصيل</span>
+                        <span>{isRtl ? "التفاصيل" : "Details"}</span>
                       </Link>
                     </td>
                   </tr>
@@ -351,13 +359,13 @@ export function InspectionsClient({
           >
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <h2 className="text-base font-bold text-foreground">
-                {tFieldQa("new_inspection")}
+                {tFieldQa("new_inspection", locale)}
               </h2>
               <button
                 type="button"
                 onClick={() => !isPending && setCreateOpen(false)}
                 className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
-                aria-label="إغلاق"
+                aria-label={isRtl ? "إغلاق" : "Close"}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -377,7 +385,7 @@ export function InspectionsClient({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-foreground">
-                    المشروع *
+                    {isRtl ? "المشروع *" : "Project *"}
                   </label>
                   <select
                     required
@@ -398,7 +406,7 @@ export function InspectionsClient({
 
                 <div>
                   <label className="mb-1 block font-semibold text-foreground">
-                    النوع *
+                    {isRtl ? "النوع *" : "Type *"}
                   </label>
                   <select
                     value={requestType}
@@ -407,22 +415,34 @@ export function InspectionsClient({
                     }
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 text-foreground"
                   >
-                    <option value="WIR">WIR — طلب فحص أعمال</option>
-                    <option value="MIR">MIR — طلب فحص مواد</option>
+                    <option value="WIR">
+                      {isRtl
+                        ? "WIR — طلب فحص أعمال"
+                        : "WIR — Work Inspection Request"}
+                    </option>
+                    <option value="MIR">
+                      {isRtl
+                        ? "MIR — طلب فحص مواد"
+                        : "MIR — Material Inspection Request"}
+                    </option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="mb-1 block font-semibold text-foreground">
-                  العنوان *
+                  {isRtl ? "العنوان *" : "Title *"}
                 </label>
                 <input
                   required
                   maxLength={250}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="مثال: استلام حديد تسليح بلاطة الدور الثاني"
+                  placeholder={
+                    isRtl
+                      ? "مثال: استلام حديد تسليح بلاطة الدور الثاني"
+                      : "e.g. Second floor slab rebar inspection"
+                  }
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 text-foreground"
                 />
               </div>
@@ -430,21 +450,25 @@ export function InspectionsClient({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-foreground">
-                    الموقع / المنطقة *
+                    {isRtl ? "الموقع / المنطقة *" : "Location / Area *"}
                   </label>
                   <input
                     required
                     maxLength={250}
                     value={locationArea}
                     onChange={(e) => setLocationArea(e.target.value)}
-                    placeholder="مثال: المبنى A — محور 1-4"
+                    placeholder={
+                      isRtl
+                        ? "مثال: المبنى A — محور 1-4"
+                        : "e.g. Building A — Grid 1-4"
+                    }
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 text-foreground"
                   />
                 </div>
 
                 <div>
                   <label className="mb-1 block font-semibold text-foreground">
-                    التخصص *
+                    {isRtl ? "التخصص *" : "Discipline *"}
                   </label>
                   <select
                     value={discipline}
@@ -455,7 +479,9 @@ export function InspectionsClient({
                   >
                     {INSPECTION_DISCIPLINES.map((d) => (
                       <option key={d} value={d}>
-                        {INSPECTION_DISCIPLINE_LABELS[d].ar}
+                        {isRtl
+                          ? INSPECTION_DISCIPLINE_LABELS[d].ar
+                          : INSPECTION_DISCIPLINE_LABELS[d].en}
                       </option>
                     ))}
                   </select>
@@ -465,7 +491,9 @@ export function InspectionsClient({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-foreground">
-                    تاريخ الفحص المطلوب *
+                    {isRtl
+                      ? "تاريخ الفحص المطلوب *"
+                      : "Required Inspection Date *"}
                   </label>
                   <input
                     type="date"
@@ -479,14 +507,16 @@ export function InspectionsClient({
 
                 <div>
                   <label className="mb-1 block font-semibold text-foreground">
-                    بند جدول الكميات (اختياري)
+                    {isRtl
+                      ? "بند جدول الكميات (اختياري)"
+                      : "BOQ Item (optional)"}
                   </label>
                   <select
                     value={boqItemId}
                     onChange={(e) => setBoqItemId(e.target.value)}
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 text-foreground"
                   >
-                    <option value="">بدون ربط</option>
+                    <option value="">{isRtl ? "بدون ربط" : "Unlinked"}</option>
                     {filteredBoq.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.item_code} — {b.title}
@@ -504,7 +534,7 @@ export function InspectionsClient({
                 disabled={isPending}
                 className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted"
               >
-                إلغاء
+                {isRtl ? "إلغاء" : "Cancel"}
               </button>
               <button
                 type="submit"
@@ -512,7 +542,7 @@ export function InspectionsClient({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-95 disabled:opacity-50"
               >
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                <span>إنشاء مسودة</span>
+                <span>{isRtl ? "إنشاء مسودة" : "Create Draft"}</span>
               </button>
             </div>
           </form>

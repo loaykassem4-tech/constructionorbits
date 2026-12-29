@@ -101,7 +101,7 @@ function LatestLogsSection({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span>
                     {isEn ? "Date: " : "التاريخ: "}
-                    {formatRiyadhDate(log.log_date)}
+                    {formatRiyadhDate(log.log_date, undefined, locale)}
                   </span>
                   <span className="inline-flex items-center gap-1 tabular-nums">
                     <Users className="h-3.5 w-3.5" />
@@ -148,7 +148,7 @@ export default async function OverviewPage() {
   ]);
   const isEn = locale === "en";
   const todayISO = getRiyadhTodayISO();
-  const todayLabel = formatRiyadhDate(todayISO);
+  const todayLabel = formatRiyadhDate(todayISO, undefined, locale);
 
   // Separate query branch: site_engineer NEVER queries financial, BOQ, or procurement tables
   if (!hasPermission(user.role, "overview:full")) {
@@ -201,7 +201,7 @@ export default async function OverviewPage() {
         accent:
           "bg-sky-50 text-sky-800 ring-sky-300 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
         href: "/daily-logs?status=approved",
-        subtitle: `${formatRiyadhDate(metrics.dateRange.startDate)} — ${formatRiyadhDate(metrics.dateRange.endDate)}`,
+        subtitle: `${formatRiyadhDate(metrics.dateRange.startDate, undefined, locale)} — ${formatRiyadhDate(metrics.dateRange.endDate, undefined, locale)}`,
       },
     ];
 
@@ -236,7 +236,7 @@ export default async function OverviewPage() {
           ) : null}
         </div>
 
-        <AlertRadar data={radarData} />
+        <AlertRadar data={radarData} locale={locale} />
 
         {error ? <ErrorBanner message={error} /> : null}
 

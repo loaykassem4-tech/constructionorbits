@@ -32,15 +32,18 @@ export function getRiyadhLast7DaysRange(now: Date = new Date()): {
 
 export function formatRiyadhDate(
   value: string | null | undefined,
-  fallback = "غير متوفر"
+  fallback?: string,
+  locale: "ar" | "en" = "ar"
 ): string {
-  if (!value) return fallback;
+  const defaultFallback = locale === "en" ? "N/A" : "غير متوفر";
+  if (!value) return fallback ?? defaultFallback;
   // Handle pure DATE values (YYYY-MM-DD) without shifting timezone
   const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const date = isDateOnly ? new Date(`${value}T12:00:00+03:00`) : new Date(value);
-  if (Number.isNaN(date.getTime())) return fallback;
+  if (Number.isNaN(date.getTime())) return fallback ?? defaultFallback;
 
-  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+  const intlLocale = locale === "en" ? "en-GB" : "ar-SA-u-nu-latn";
+  return new Intl.DateTimeFormat(intlLocale, {
     timeZone: RIYADH_TIMEZONE,
     year: "numeric",
     month: "short",
@@ -50,13 +53,15 @@ export function formatRiyadhDate(
 
 export function formatRiyadhTime(
   value: string | null | undefined,
-  fallback = ""
+  fallback = "",
+  locale: "ar" | "en" = "ar"
 ): string {
   if (!value) return fallback;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return fallback;
 
-  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+  const intlLocale = locale === "en" ? "en-US" : "ar-SA-u-nu-latn";
+  return new Intl.DateTimeFormat(intlLocale, {
     timeZone: RIYADH_TIMEZONE,
     hour: "2-digit",
     minute: "2-digit",
@@ -66,13 +71,16 @@ export function formatRiyadhTime(
 
 export function formatRiyadhDateTime(
   value: string | null | undefined,
-  fallback = "غير متوفر"
+  fallback?: string,
+  locale: "ar" | "en" = "ar"
 ): string {
-  if (!value) return fallback;
+  const defaultFallback = locale === "en" ? "N/A" : "غير متوفر";
+  if (!value) return fallback ?? defaultFallback;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return fallback;
+  if (Number.isNaN(date.getTime())) return fallback ?? defaultFallback;
 
-  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
+  const intlLocale = locale === "en" ? "en-GB" : "ar-SA-u-nu-latn";
+  return new Intl.DateTimeFormat(intlLocale, {
     timeZone: RIYADH_TIMEZONE,
     year: "numeric",
     month: "short",
@@ -84,11 +92,23 @@ export function formatRiyadhDateTime(
 
 export function formatSAR(
   amount: number | string | null | undefined,
-  fallback = "غير متوفر"
+  fallback?: string,
+  locale: "ar" | "en" = "ar"
 ): string {
-  if (amount === null || amount === undefined || amount === "") return fallback;
+  const defaultFallback = locale === "en" ? "N/A" : "غير متوفر";
+  if (amount === null || amount === undefined || amount === "") {
+    return fallback ?? defaultFallback;
+  }
   const num = typeof amount === "number" ? amount : Number(amount);
-  if (!Number.isFinite(num)) return fallback;
+  if (!Number.isFinite(num)) return fallback ?? defaultFallback;
+
+  if (locale === "en") {
+    const formatted = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(num);
+    return `SAR ${formatted}`;
+  }
 
   return new Intl.NumberFormat("ar-SA-u-nu-latn", {
     style: "currency",
@@ -100,26 +120,28 @@ export function formatSAR(
 
 export function formatNullableNumber(
   value: number | string | null | undefined,
-  fallback = "—"
+  fallback = "—",
+  locale: "ar" | "en" = "ar"
 ): string {
   if (value === null || value === undefined || value === "") return fallback;
   const num = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(num)) return fallback;
 
-  return new Intl.NumberFormat("ar-SA-u-nu-latn", {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "ar-SA-u-nu-latn", {
     maximumFractionDigits: 2,
   }).format(num);
 }
 
 export function formatIndexValue(
   value: number | string | null | undefined,
-  fallback = "—"
+  fallback = "—",
+  locale: "ar" | "en" = "ar"
 ): string {
   if (value === null || value === undefined || value === "") return fallback;
   const num = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(num)) return fallback;
 
-  return new Intl.NumberFormat("ar-SA-u-nu-latn", {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "ar-SA-u-nu-latn", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(num);
@@ -127,15 +149,17 @@ export function formatIndexValue(
 
 export function formatPercent(
   value: number | string | null | undefined,
-  fallback = "—"
+  fallback = "—",
+  locale: "ar" | "en" = "ar"
 ): string {
   if (value === null || value === undefined || value === "") return fallback;
   const num = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(num)) return fallback;
 
-  const formatted = new Intl.NumberFormat("ar-SA-u-nu-latn", {
-    maximumFractionDigits: 1,
-  }).format(num);
+  const formatted = new Intl.NumberFormat(
+    locale === "en" ? "en-US" : "ar-SA-u-nu-latn",
+    { maximumFractionDigits: 1 }
+  ).format(num);
   return `${formatted}%`;
 }
 
@@ -147,23 +171,35 @@ export function isValidUuid(value: string | null | undefined): value is string {
 }
 
 export function getMepSpecialtyLabel(
-  specialty: string | null | undefined
+  specialty: string | null | undefined,
+  locale: "ar" | "en" = "ar"
 ): string {
+  const isEn = locale === "en";
   switch (specialty) {
     case "electrical":
-      return "كهرباء";
+      return isEn ? "Electrical" : "كهرباء";
     case "mechanical":
-      return "ميكانيكا";
+      return isEn ? "Mechanical" : "ميكانيكا";
+    case "plumbing":
+      return isEn ? "Plumbing" : "سباكة";
+    case "fire_fighting":
+      return isEn ? "Fire Fighting" : "مكافحة حريق";
     case "hvac":
-      return "تكييف وتبريد";
+      return isEn ? "HVAC" : "تكييف وتبريد";
     case "low_current":
-      return "تيار خفيف";
+      return isEn ? "Low Current" : "تيار خفيف";
     case "data":
-      return "بيانات وشبكات";
+      return isEn ? "Data & Networks" : "بيانات وشبكات";
     case "generators":
-      return "مولدات";
+      return isEn ? "Generators" : "مولدات";
+    case "civil":
+      return isEn ? "Civil" : "مدني";
+    case "finishing":
+      return isEn ? "Finishing" : "تشطيبات";
+    case "general":
+      return isEn ? "General" : "عام";
     case "other":
-      return "أخرى";
+      return isEn ? "Other" : "أخرى";
     default:
       return specialty || "—";
   }
@@ -188,12 +224,15 @@ export function hasEstablishedBudget(
 export function formatBudgetDependentSAR(
   amount: number | string | null | undefined,
   bac: number | null | undefined,
-  fallback = NOT_BUDGETED_LABEL_AR
+  fallback?: string,
+  locale: "ar" | "en" = "ar"
 ): string {
   if (!hasEstablishedBudget(bac)) {
-    return fallback;
+    return (
+      fallback ?? (locale === "en" ? "Not Budgeted (N/A)" : NOT_BUDGETED_LABEL_AR)
+    );
   }
-  return formatSAR(amount, "—");
+  return formatSAR(amount, "—", locale);
 }
 
 export function getEvmIndexBadgeMeta(

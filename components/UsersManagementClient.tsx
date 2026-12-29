@@ -237,7 +237,7 @@ export function UsersManagementClient({
                         </p>
                         {isSelf ? (
                           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary ring-1 ring-inset ring-primary/25 dark:bg-accent/15 dark:text-accent dark:ring-accent/30">
-                            أنت
+                            {isRtl ? "أنت" : "You"}
                           </span>
                         ) : null}
                       </div>
@@ -272,7 +272,7 @@ export function UsersManagementClient({
                       </select>
                       {isLastActiveAdmin ? (
                         <p className="mt-1 text-[11px] text-warning">
-                          آخر مدير نظام نشط
+                          {isRtl ? "آخر مدير نظام نشط" : "Last active admin"}
                         </p>
                       ) : null}
                     </td>
@@ -281,18 +281,22 @@ export function UsersManagementClient({
                       {u.is_active ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          نشط
+                          {isRtl ? "نشط" : "Active"}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900 ring-1 ring-inset ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30">
                           <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                          موقوف
+                          {isRtl ? "موقوف" : "Inactive"}
                         </span>
                       )}
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-4 text-xs text-muted-foreground">
-                      {formatRiyadhDateTime(u.last_sign_in_at, "لم يسجل الدخول بعد")}
+                      {formatRiyadhDateTime(
+                        u.last_sign_in_at,
+                        isRtl ? "لم يسجل الدخول بعد" : "Never signed in",
+                        locale
+                      )}
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-4">
@@ -303,10 +307,16 @@ export function UsersManagementClient({
                           onClick={() => void handleToggleActive(u.id, false)}
                           title={
                             isSelf
-                              ? "لا يمكنك إيقاف حسابك الشخصي"
+                              ? isRtl
+                                ? "لا يمكنك إيقاف حسابك الشخصي"
+                                : "You cannot deactivate your own account"
                               : isLastActiveAdmin
-                                ? "لا يمكن إيقاف آخر مدير نظام نشط"
-                                : "إيقاف الحساب"
+                                ? isRtl
+                                  ? "لا يمكن إيقاف آخر مدير نظام نشط"
+                                  : "Cannot deactivate the last active admin"
+                                : isRtl
+                                  ? "إيقاف الحساب"
+                                  : "Deactivate account"
                           }
                           className="inline-flex items-center gap-1.5 rounded-lg border border-red-300/70 bg-card px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-500/30 dark:hover:bg-red-500/10"
                         >
@@ -315,7 +325,7 @@ export function UsersManagementClient({
                           ) : (
                             <UserX className="h-3.5 w-3.5" />
                           )}
-                          <span>إيقاف الحساب</span>
+                          <span>{isRtl ? "إيقاف الحساب" : "Deactivate"}</span>
                         </button>
                       ) : (
                         <button
@@ -329,7 +339,7 @@ export function UsersManagementClient({
                           ) : (
                             <UserCheck className="h-3.5 w-3.5" />
                           )}
-                          <span>تفعيل الحساب</span>
+                          <span>{isRtl ? "تفعيل الحساب" : "Activate"}</span>
                         </button>
                       )}
                     </td>

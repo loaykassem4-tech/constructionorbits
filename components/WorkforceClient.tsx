@@ -21,6 +21,7 @@ import {
   upsertWorkerAction,
 } from "@/app/(dashboard)/workforce/actions";
 import { ExportButtons } from "@/components/ExportButtons";
+import { useLanguage } from "@/components/LanguageProvider";
 import {
   getPayrollSheetExportColumns,
   getUnallocatedCostExportColumns,
@@ -62,6 +63,8 @@ export function WorkforceClient({
   canWrite: boolean;
 }) {
   const router = useRouter();
+  const { locale } = useLanguage();
+  const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
   const [tab, setTab] = useState<TabId>("workers");
   const [notice, setNotice] = useState<{
@@ -301,36 +304,44 @@ export function WorkforceClient({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
           <p className="text-xs font-medium text-muted-foreground">
-            إجمالي العمال والموظفين
+            {isEn ? "Total Workers & Staff" : "إجمالي العمال والموظفين"}
           </p>
           <p className="mt-2 text-2xl font-bold text-foreground tabular-nums">
             {workers.length}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            دائم: {workers.filter((w) => w.worker_type === "permanent").length} •
-            مؤقت: {workers.filter((w) => w.worker_type === "temporary").length}
+            {isEn ? "Permanent: " : "دائم: "}
+            {workers.filter((w) => w.worker_type === "permanent").length} •{" "}
+            {isEn ? "Temporary: " : "مؤقت: "}
+            {workers.filter((w) => w.worker_type === "temporary").length}
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
           <p className="text-xs font-medium text-muted-foreground">
-            كشوف الأجور المعتمدة
+            {isEn ? "Approved Payroll Sheets" : "كشوف الأجور المعتمدة"}
           </p>
           <p className="mt-2 text-2xl font-bold text-foreground tabular-nums">
             {sheets.filter((s) => s.status === "approved").length}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            تُرحّل كمبلغ إجمالي لكل مشروع بدون أسماء فردية
+            {isEn
+              ? "Posted as aggregate totals per project with no individual names"
+              : "تُرحّل كمبلغ إجمالي لكل مشروع بدون أسماء فردية"}
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
           <p className="text-xs font-medium text-muted-foreground">
-            تكلفة غير محمّلة (إدارية/عامة)
+            {isEn
+              ? "Unallocated Cost (Admin / Overhead)"
+              : "تكلفة غير محمّلة (إدارية/عامة)"}
           </p>
           <p className="mt-2 text-2xl font-bold text-warning tabular-nums">
-            {formatSAR(totalUnallocated, "0")}
+            {formatSAR(totalUnallocated, "0", locale)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            أيام الموظف الدائم غير الموزعة على المشاريع
+            {isEn
+              ? "Permanent staff days not allocated to projects"
+              : "أيام الموظف الدائم غير الموزعة على المشاريع"}
           </p>
         </div>
       </div>
@@ -339,9 +350,25 @@ export function WorkforceClient({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl border border-border bg-muted/50 p-1">
           {[
-            { id: "workers" as const, label: "سجل العمالة والأسعار المحمّلة", icon: Users },
-            { id: "sheets" as const, label: "كشوف الأجور وتوزيع الدائمين", icon: ClipboardCheck },
-            { id: "unallocated" as const, label: "تكلفة غير محمّلة", icon: HardHat },
+            {
+              id: "workers" as const,
+              label: isEn
+                ? "Workers & Loaded Rates"
+                : "سجل العمالة والأسعار المحمّلة",
+              icon: Users,
+            },
+            {
+              id: "sheets" as const,
+              label: isEn
+                ? "Payroll Sheets & Allocation"
+                : "كشوف الأجور وتوزيع الدائمين",
+              icon: ClipboardCheck,
+            },
+            {
+              id: "unallocated" as const,
+              label: isEn ? "Unallocated Cost" : "تكلفة غير محمّلة",
+              icon: HardHat,
+            },
           ].map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -366,29 +393,33 @@ export function WorkforceClient({
         <div className="flex flex-wrap items-center gap-2">
           <ExportButtons
             disabled={sheets.length === 0 && unallocatedCosts.length === 0}
-            xlsxLabel={tExport("btn_excel_all", "ar")}
+            xlsxLabel={tExport("btn_excel_all", locale)}
             csvLabel={
               tab === "unallocated"
-                ? tExport("btn_csv_unallocated", "ar")
-                : tExport("btn_csv_sheets", "ar")
+                ? tExport("btn_csv_unallocated", locale)
+                : tExport("btn_csv_sheets", locale)
             }
             onExportXlsx={() => {
-              const sheetCols = getPayrollSheetExportColumns("ar", (pid) =>
-                pid ? projectsMap.get(pid)?.name ?? "—" : "متعدد / غير محمّل"
+              const sheetCols = getPayrollSheetExportColumns(locale, (pid) =>
+                pid
+                  ? projectsMap.get(pid)?.name ?? "—"
+                  : isEn
+                    ? "Multi / Unallocated"
+                    : "متعدد / غير محمّل"
               );
-              const unallocCols = getUnallocatedCostExportColumns("ar");
+              const unallocCols = getUnallocatedCostExportColumns(locale);
               downloadXlsx({
                 report: "Payroll_Workforce",
                 scope: "All",
-                locale: "ar",
+                locale,
                 sheets: [
                   asWorkbookSheet({
-                    name: tExport("sheet_payroll_sheets", "ar"),
+                    name: tExport("sheet_payroll_sheets", locale),
                     columns: sheetCols,
                     rows: sheets,
                   }),
                   asWorkbookSheet({
-                    name: tExport("sheet_unallocated_costs", "ar"),
+                    name: tExport("sheet_unallocated_costs", locale),
                     columns: unallocCols,
                     rows: unallocatedCosts,
                   }),
@@ -400,8 +431,8 @@ export function WorkforceClient({
                 downloadCsv({
                   report: "Unallocated_Staff",
                   scope: "All",
-                  locale: "ar",
-                  columns: getUnallocatedCostExportColumns("ar"),
+                  locale,
+                  columns: getUnallocatedCostExportColumns(locale),
                   rows: unallocatedCosts,
                 });
                 return;
@@ -409,9 +440,13 @@ export function WorkforceClient({
               downloadCsv({
                 report: "Payroll_Sheets",
                 scope: "All",
-                locale: "ar",
-                columns: getPayrollSheetExportColumns("ar", (pid) =>
-                  pid ? projectsMap.get(pid)?.name ?? "—" : "متعدد / غير محمّل"
+                locale,
+                columns: getPayrollSheetExportColumns(locale, (pid) =>
+                  pid
+                    ? projectsMap.get(pid)?.name ?? "—"
+                    : isEn
+                      ? "Multi / Unallocated"
+                      : "متعدد / غير محمّل"
                 ),
                 rows: sheets,
               });
