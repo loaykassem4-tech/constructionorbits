@@ -191,10 +191,10 @@ describe("detectAttachmentFormat (magic bytes & OOXML ZIP inspection)", () => {
     });
   });
 
-  it("accepts valid DOCX and XLSX archives", () => {
+  it("accepts valid XLSX and rejects DOCX archives (Phase 7 policy)", () => {
     expect(detectAttachmentFormat(VALID_DOCX)).toMatchObject({
-      ok: true,
-      format: { kind: "docx", previewable: false },
+      ok: false,
+      code: "UNSUPPORTED_FILE_TYPE",
     });
     expect(detectAttachmentFormat(VALID_XLSX)).toMatchObject({
       ok: true,
@@ -257,8 +257,9 @@ describe("attachment helpers", () => {
     expect(isSameOriginRequest(badReq)).toBe(false);
   });
 
-  it("matches approved Phase 1 upload & soft-delete role helpers", () => {
-    expect(canRoleUploadEntityAttachments("tech_office", "actual_cost")).toBe(false);
+  it("matches Phase 7 upload & soft-delete role helpers (add_only & locked)", () => {
+    // Locked Decision #1: tech_office may upload supporting docs on actual costs
+    expect(canRoleUploadEntityAttachments("tech_office", "actual_cost")).toBe(true);
     expect(canRoleUploadEntityAttachments("finance", "actual_cost")).toBe(true);
     expect(canRoleUploadEntityAttachments("procurement", "change_order")).toBe(false);
     expect(
@@ -268,6 +269,16 @@ describe("attachment helpers", () => {
         uploadedBy: USER_ID,
         entityType: "actual_cost",
         entityStatus: "approved",
+        canUpload: true,
+      })
+    ).toBe(false);
+    expect(
+      canRoleSoftDeleteAttachment({
+        role: "admin",
+        currentUserId: USER_ID,
+        uploadedBy: USER_ID,
+        entityType: "site_daily_log",
+        entityStatus: "submitted",
         canUpload: true,
       })
     ).toBe(false);
@@ -370,7 +381,7 @@ describe("POST /api/attachments/upload", () => {
     expect(json.code).toBe("UNSUPPORTED_FILE_TYPE");
   });
 
-  it("rejects tech_office uploading to actual_cost", async () => {
+  it("allows tech_office uploading to actual_cost via 3-step flow and returns duplicateWarning", async () => {
     mocks.getCurrentUserProfile.mockResolvedValue({
       status: "active",
       profile: {
@@ -383,6 +394,51 @@ describe("POST /api/attachments/upload", () => {
         is_active: true,
       },
     });
+    const uploadFn = vi.fn().mockResolvedValue({ error: null });
+    const rpcFn = vi.fn().mockImplementation(async (name: string) => {
+      if (name === "create_attachment_intent") {
+        return {
+          data: {
+            id: ATT_ID,
+            storage_path: `${PROJECT_ID}/actual_cost/${ENTITY_ID}/${ATT_ID}.pdf`,
+          },
+          error: null,
+        };
+      }
+      if (name === "finalize_attachment") {
+        return {
+          data: { id: ATT_ID, status: "ready" },
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    });
+
+    mocks.createSupabaseServerClient.mockResolvedValue({
+      storage: {
+        from: () => ({
+          upload: uploadFn,
+        }),
+      },
+      rpc: rpcFn,
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              is: () => ({
+                neq: () => ({
+                  limit: async () => ({
+                    data: [{ id: "other-att" }],
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    });
+
     const req = makeUploadRequest({
       entity_type: "actual_cost",
       entity_id: ENTITY_ID,
@@ -390,32 +446,29 @@ describe("POST /api/attachments/upload", () => {
       file: new File([VALID_PDF], "inv.pdf", { type: "application/pdf" }),
     });
     const res = await uploadPost(req);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(201);
+    const json = (await res.json()) as { ok: boolean; duplicateWarning: boolean; duplicateCount: number };
+    expect(json.ok).toBe(true);
+    expect(json.duplicateWarning).toBe(true);
+    expect(json.duplicateCount).toBe(1);
+    expect(uploadFn).toHaveBeenCalledWith(
+      `${PROJECT_ID}/actual_cost/${ENTITY_ID}/${ATT_ID}.pdf`,
+      expect.any(Buffer),
+      { contentType: "application/pdf", upsert: false }
+    );
   });
 
-  it("removes the uploaded storage object when register_attachment RPC fails", async () => {
+  it("returns 400 when create_attachment_intent RPC fails and never uploads", async () => {
     const uploadFn = vi.fn().mockResolvedValue({ error: null });
-    const removeFn = vi.fn().mockResolvedValue({ error: null });
     const rpcFn = vi.fn().mockResolvedValue({
       data: null,
-      error: { code: "22023", message: "RPC failure" },
+      error: { code: "22023", message: "Intent failure" },
     });
 
     mocks.createSupabaseServerClient.mockResolvedValue({
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            maybeSingle: async () => ({
-              data: { id: ENTITY_ID, project_id: PROJECT_ID },
-              error: null,
-            }),
-          }),
-        }),
-      }),
       storage: {
         from: () => ({
           upload: uploadFn,
-          remove: removeFn,
         }),
       },
       rpc: rpcFn,
@@ -430,39 +483,32 @@ describe("POST /api/attachments/upload", () => {
 
     const res = await uploadPost(req);
     expect(res.status).toBe(400);
-    expect(uploadFn).toHaveBeenCalledTimes(1);
     expect(rpcFn).toHaveBeenCalledTimes(1);
-    expect(removeFn).toHaveBeenCalledTimes(1);
-    const uploadedPath = uploadFn.mock.calls[0]?.[0];
-    expect(removeFn).toHaveBeenCalledWith([uploadedPath]);
+    expect(uploadFn).not.toHaveBeenCalled();
   });
 
-  it("logs cleanup failure when both RPC and storage.remove fail", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("returns 403 when finalize_attachment RPC fails (e.g. locked mid-upload)", async () => {
     const uploadFn = vi.fn().mockResolvedValue({ error: null });
-    const removeFn = vi
-      .fn()
-      .mockResolvedValue({ error: { message: "remove failed" } });
-    const rpcFn = vi.fn().mockResolvedValue({
-      data: null,
-      error: { code: "42501", message: "forbidden" },
+    const rpcFn = vi.fn().mockImplementation(async (name: string) => {
+      if (name === "create_attachment_intent") {
+        return {
+          data: {
+            id: ATT_ID,
+            storage_path: `${PROJECT_ID}/actual_cost/${ENTITY_ID}/${ATT_ID}.png`,
+          },
+          error: null,
+        };
+      }
+      return {
+        data: null,
+        error: { code: "42501", message: "ENTITY_LOCKED" },
+      };
     });
 
     mocks.createSupabaseServerClient.mockResolvedValue({
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            maybeSingle: async () => ({
-              data: { id: ENTITY_ID, project_id: PROJECT_ID },
-              error: null,
-            }),
-          }),
-        }),
-      }),
       storage: {
         from: () => ({
           upload: uploadFn,
-          remove: removeFn,
         }),
       },
       rpc: rpcFn,
@@ -477,9 +523,8 @@ describe("POST /api/attachments/upload", () => {
 
     const res = await uploadPost(req);
     expect(res.status).toBe(403);
-    expect(removeFn).toHaveBeenCalledTimes(1);
-    expect(consoleSpy).toHaveBeenCalledTimes(1);
-    consoleSpy.mockRestore();
+    expect(uploadFn).toHaveBeenCalledTimes(1);
+    expect(rpcFn).toHaveBeenCalledTimes(2);
   });
 });
 

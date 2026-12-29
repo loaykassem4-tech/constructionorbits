@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -27,6 +28,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
 import { LogStatusBadge } from "@/components/StatusBadge";
 import { formatNullableNumber, formatRiyadhDate, formatSAR } from "@/lib/format";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { UserRole } from "@/lib/permissions";
 import type { BoqItemControl, ChangeOrderRow } from "@/lib/types";
 
@@ -92,6 +94,9 @@ export function ChangeOrdersClient({
     []
   );
   const [approveError, setApproveError] = useState<string | null>(null);
+  const [approveAttachmentCount, setApproveAttachmentCount] = useState<
+    number | null
+  >(null);
 
   // Reject modal state
   const [rejectTarget, setRejectTarget] = useState<ChangeOrderRow | null>(null);
@@ -154,6 +159,19 @@ export function ChangeOrdersClient({
     setIncludeItems(false);
     setDraftItems([]);
     setApproveError(null);
+    setApproveAttachmentCount(null);
+
+    const supabase = createSupabaseBrowserClient();
+    void supabase
+      .from("attachments")
+      .select("id", { count: "exact", head: true })
+      .eq("entity_type", "change_order")
+      .eq("entity_id", co.id)
+      .eq("status", "ready")
+      .is("deleted_at", null)
+      .then(({ count }) => {
+        setApproveAttachmentCount(count ?? 0);
+      });
   };
 
   const addExistingDraftItem = () => {
@@ -622,6 +640,18 @@ export function ChangeOrdersClient({
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{approveError}</span>
+                </div>
+              ) : null}
+
+              {approveAttachmentCount === 0 ? (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                  <span>
+                    تنبيه (غير مانع): لا توجد مرفقات معتمدة لهذا أمر التغيير حتى الآن. يمكنك المتابعة في الاعتماد أو إرفاق المستندات أولاً.
+                  </span>
                 </div>
               ) : null}
 

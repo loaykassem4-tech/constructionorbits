@@ -19,9 +19,15 @@ export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
 export const ATTACHMENT_CATEGORIES = [
   "before_photo",
   "after_photo",
+  "site_photo_before",
+  "site_photo_after",
   "invoice",
+  "delivery_note",
+  "measurement_sheet",
   "approval",
+  "drawing",
   "general",
+  "other",
 ] as const;
 
 export type AttachmentCategory = (typeof ATTACHMENT_CATEGORIES)[number];
@@ -29,9 +35,15 @@ export type AttachmentCategory = (typeof ATTACHMENT_CATEGORIES)[number];
 export const ATTACHMENT_CATEGORY_LABELS_AR: Record<AttachmentCategory, string> = {
   before_photo: "قبل التنفيذ",
   after_photo: "بعد التنفيذ",
+  site_photo_before: "صورة موقع (قبل)",
+  site_photo_after: "صورة موقع (بعد)",
   invoice: "فاتورة / مستند صرف",
+  delivery_note: "إشعار تسليم",
+  measurement_sheet: "كشف حصر كميات",
   approval: "اعتماد / موافقة",
+  drawing: "مخطط هندسي",
   general: "مستند عام",
+  other: "أخرى",
 };
 
 export const ALLOWED_ATTACHMENT_MIMES = [
@@ -39,7 +51,6 @@ export const ALLOWED_ATTACHMENT_MIMES = [
   "image/jpeg",
   "image/webp",
   "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 ] as const;
 
@@ -50,12 +61,6 @@ export type DetectedAttachmentFormat =
   | { kind: "jpeg"; ext: "jpg"; mimeType: "image/jpeg"; previewable: true }
   | { kind: "webp"; ext: "webp"; mimeType: "image/webp"; previewable: true }
   | { kind: "pdf"; ext: "pdf"; mimeType: "application/pdf"; previewable: true }
-  | {
-      kind: "docx";
-      ext: "docx";
-      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-      previewable: false;
-    }
   | {
       kind: "xlsx";
       ext: "xlsx";
@@ -96,7 +101,12 @@ export function isAllowedCategoryForEntity(
   entityType: AttachmentEntityType,
   category: AttachmentCategory
 ): boolean {
-  if (category === "before_photo" || category === "after_photo") {
+  if (
+    category === "before_photo" ||
+    category === "after_photo" ||
+    category === "site_photo_before" ||
+    category === "site_photo_after"
+  ) {
     return entityType === "site_daily_log";
   }
   return true;
@@ -106,12 +116,22 @@ export function getCategoriesForEntity(
   entityType: AttachmentEntityType
 ): readonly AttachmentCategory[] {
   if (entityType === "site_daily_log") {
-    return ["before_photo", "after_photo", "general"];
+    return [
+      "site_photo_before",
+      "site_photo_after",
+      "before_photo",
+      "after_photo",
+      "delivery_note",
+      "measurement_sheet",
+      "drawing",
+      "other",
+      "general",
+    ];
   }
   if (entityType === "actual_cost") {
-    return ["invoice", "approval", "general"];
+    return ["invoice", "delivery_note", "measurement_sheet", "approval", "other", "general"];
   }
-  return ["approval", "invoice", "general"];
+  return ["approval", "invoice", "measurement_sheet", "drawing", "other", "general"];
 }
 
 export function isPreviewableMime(mimeType: string): boolean {
@@ -176,8 +196,13 @@ export function canRoleUploadEntityAttachments(
 ): boolean {
   switch (entityType) {
     case "actual_cost":
-      // Aligned with actual_costs:write (tech_office is view-only)
-      return role === "admin" || role === "pm" || role === "finance";
+      // Phase 7 Locked Decision #1: tech_office may upload supporting docs on actual costs
+      return (
+        role === "admin" ||
+        role === "pm" ||
+        role === "tech_office" ||
+        role === "finance"
+      );
     case "ipc":
       return (
         role === "admin" ||
@@ -463,20 +488,20 @@ function inspectOoxmlZip(buffer: Buffer): FormatDetectionResult {
   const hasWordDoc = normalizedNames.has("word/document.xml");
   const hasExcelWorkbook = normalizedNames.has("xl/workbook.xml");
 
-  if (!contentTypesEntry || !hasRels || (!hasWordDoc && !hasExcelWorkbook)) {
+  if (!contentTypesEntry || !hasRels || !hasExcelWorkbook) {
     return {
       ok: false,
       code: "UNSUPPORTED_FILE_TYPE",
       message:
-        "المحتوى الداخلي للملف لا يطابق مستند DOCX أو XLSX صالحاً (تم رفض الأرشيف المضغوط العادي).",
+        "المحتوى الداخلي للملف لا يطابق جدول XLSX صالحاً (تم رفض الأرشيف أو ملف DOCX غير المدعوم).",
     };
   }
 
-  if (hasWordDoc && hasExcelWorkbook) {
+  if (hasWordDoc) {
     return {
       ok: false,
       code: "UNSUPPORTED_FILE_TYPE",
-      message: "بنية الملف غير واضحة ولا تطابق مستند DOCX أو XLSX منفرداً.",
+      message: "بنية الملف غير واضحة ولا تطابق جدول XLSX صالحاً.",
     };
   }
 
@@ -494,26 +519,6 @@ function inspectOoxmlZip(buffer: Buffer): FormatDetectionResult {
       ok: false,
       code: "MACROS_NOT_ALLOWED",
       message: "مرفوض أمنياً: الملف يدعم أو يحتوي وحدات ماكرو (Macros).",
-    };
-  }
-
-  if (hasWordDoc) {
-    if (!contentTypesXml.includes("wordprocessingml.document")) {
-      return {
-        ok: false,
-        code: "UNSUPPORTED_FILE_TYPE",
-        message: "نوع المحتوى الداخلي للملف لا يطابق مستند Word (.docx).",
-      };
-    }
-    return {
-      ok: true,
-      format: {
-        kind: "docx",
-        ext: "docx",
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        previewable: false,
-      },
     };
   }
 
@@ -621,6 +626,6 @@ export function detectAttachmentFormat(buffer: Buffer): FormatDetectionResult {
     ok: false,
     code: "UNSUPPORTED_FILE_TYPE",
     message:
-      "نوع الملف غير مدعوم. الصيغ المسموحة فقط: PNG, JPG, WebP, PDF, DOCX, XLSX.",
+      "نوع الملف غير مدعوم. الصيغ المسموحة فقط: PDF, JPEG, PNG, WebP, XLSX.",
   };
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  AlertTriangle,
   Banknote,
   CheckCircle2,
   Loader2,
@@ -17,6 +18,7 @@ import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
 import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
 import { BRAND_ASSETS, COMPANY_BRAND } from "@/lib/company-brand";
 import { formatNullableNumber, formatRiyadhDate, formatSAR } from "@/lib/format";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { UserRole } from "@/lib/permissions";
 import type {
   IpcCertificateStatus,
@@ -106,6 +108,25 @@ export function IpcDetailClient({
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
+  const [attachmentCount, setAttachmentCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const supabase = createSupabaseBrowserClient();
+    void supabase
+      .from("attachments")
+      .select("id", { count: "exact", head: true })
+      .eq("entity_type", "ipc")
+      .eq("entity_id", ipc.id)
+      .eq("status", "ready")
+      .is("deleted_at", null)
+      .then(({ count }) => {
+        if (active) setAttachmentCount(count ?? 0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ipc.id]);
 
   // SQL maker-checker on IPC approval: non-admin creator cannot approve; admin IS exempt
   const isBlockedSelfApproval =
@@ -166,6 +187,15 @@ export function IpcDetailClient({
           {canDoApprove && isBlockedSelfApproval ? (
             <span className="text-xs font-medium text-amber-700">
               لا يمكن لغير مدير النظام اعتماد مستخلص قام بإنشائه بنفسه
+            </span>
+          ) : null}
+          {canDoApprove && attachmentCount === 0 ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-1 rounded-full border border-amber-300/70 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+            >
+              <AlertTriangle className="h-3 w-3 shrink-0 text-warning" />
+              <span>تنبيه: المستخلص بدون مرفقات</span>
             </span>
           ) : null}
         </div>

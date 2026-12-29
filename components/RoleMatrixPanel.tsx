@@ -76,6 +76,29 @@ export function RoleMatrixPanel({
     projectLabelMap.set(p.id, `${p.project_code} — ${p.name}`);
   }
 
+  const todayIso = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Riyadh",
+  });
+
+  const getAssignmentStatus = (a: ProjectAssignmentRow): "active" | "future" | "expired" => {
+    if (a.assigned_from > todayIso) return "future";
+    if (a.assigned_to && a.assigned_to < todayIso) return "expired";
+    return "active";
+  };
+
+  const activeAssignedUserIds = new Set(
+    projectAssignments
+      .filter((a) => getAssignmentStatus(a) === "active")
+      .map((a) => a.user_id)
+  );
+
+  const unassignedSiteEngineers = users.filter(
+    (u) =>
+      u.role === "site_engineer" &&
+      u.is_active &&
+      !activeAssignedUserIds.has(u.id)
+  );
+
   const handleRoleChange = (
     targetUserId: string,
     nextRole: UserRole,
@@ -393,16 +416,37 @@ export function RoleMatrixPanel({
         </div>
       </section>
 
-      {/* 3. Organizational Project Assignments */}
+      {/* 3. Organizational Project Assignments (RLS Scope for site_engineer) */}
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
         <div className="border-b border-border px-5 py-4">
           <h2 className="text-base font-bold text-foreground">
             {tTeam("assignments_title", locale)}
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {tTeam("assignments_note", locale)}
+            {isRtl
+              ? "يتحكم هذا الجدول بصلاحيات الوصول الفعلية لمهندسي الموقع (Fail-Closed RLS). التعديل مقتصر على مدير النظام."
+              : "Controls active project RLS access for site engineers (fail-closed). Admin-only writes."}
           </p>
         </div>
+
+        {unassignedSiteEngineers.length > 0 ? (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 border-b border-amber-300/70 bg-amber-50 px-5 py-3 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+            <div>
+              <p className="font-semibold">
+                {isRtl
+                  ? `تنبيه: ${unassignedSiteEngineers.length} مهندس موقع نشط بدون تعيين مشروع نشط`
+                  : `Warning: ${unassignedSiteEngineers.length} active site engineer(s) have no active project assignment`}
+              </p>
+              <p className="mt-0.5 opacity-90">
+                {unassignedSiteEngineers.map((u) => u.full_name).join("، ")}
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         {isAdmin && users.length > 0 && projects.length > 0 ? (
           <form
@@ -473,6 +517,9 @@ export function RoleMatrixPanel({
                 <th className="px-4 py-3 text-start font-semibold">
                   {isRtl ? "إلى" : "To"}
                 </th>
+                <th className="px-4 py-3 text-start font-semibold">
+                  {isRtl ? "الحالة" : "Status"}
+                </th>
                 {isAdmin ? (
                   <th className="px-4 py-3 text-center font-semibold">
                     {isRtl ? "إجراء" : "Action"}
@@ -484,7 +531,7 @@ export function RoleMatrixPanel({
               {projectAssignments.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={isAdmin ? 5 : 4}
+                    colSpan={isAdmin ? 6 : 5}
                     className="px-4 py-6 text-center text-muted-foreground"
                   >
                     {isRtl
@@ -493,36 +540,62 @@ export function RoleMatrixPanel({
                   </td>
                 </tr>
               ) : (
-                projectAssignments.map((a) => (
-                  <tr key={a.id} className="hover:bg-muted/30">
-                    <td className="px-4 py-2.5 font-semibold text-foreground">
-                      {userNameMap.get(a.user_id) ?? "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-foreground">
-                      {projectLabelMap.get(a.project_id) ?? "—"}
-                    </td>
-                    <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
-                      {a.assigned_from}
-                    </td>
-                    <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
-                      {a.assigned_to ?? "—"}
-                    </td>
-                    {isAdmin ? (
-                      <td className="px-4 py-2.5 text-center">
-                        <button
-                          type="button"
-                          disabled={isPending}
-                          onClick={() => handleRemoveAssignment(a.id)}
-                          aria-label={tTeam("remove", locale)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-danger transition-colors hover:bg-danger/10 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          <span>{tTeam("remove", locale)}</span>
-                        </button>
+                projectAssignments.map((a) => {
+                  const status = getAssignmentStatus(a);
+                  const statusBadge =
+                    status === "active"
+                      ? {
+                          label: isRtl ? "نشط" : "Active",
+                          cls: "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200",
+                        }
+                      : status === "future"
+                        ? {
+                            label: isRtl ? "مستقبلي" : "Future",
+                            cls: "bg-sky-100 text-sky-900 dark:bg-sky-500/15 dark:text-sky-200",
+                          }
+                        : {
+                            label: isRtl ? "منتهي" : "Expired",
+                            cls: "bg-slate-200 text-slate-800 dark:bg-slate-500/20 dark:text-slate-300",
+                          };
+
+                  return (
+                    <tr key={a.id} className="hover:bg-muted/30">
+                      <td className="px-4 py-2.5 font-semibold text-foreground">
+                        {userNameMap.get(a.user_id) ?? "—"}
                       </td>
-                    ) : null}
-                  </tr>
-                ))
+                      <td className="px-4 py-2.5 text-foreground">
+                        {projectLabelMap.get(a.project_id) ?? "—"}
+                      </td>
+                      <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
+                        {a.assigned_from}
+                      </td>
+                      <td className="px-4 py-2.5 tabular-nums text-muted-foreground">
+                        {a.assigned_to ?? "—"}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusBadge.cls}`}
+                        >
+                          {statusBadge.label}
+                        </span>
+                      </td>
+                      {isAdmin ? (
+                        <td className="px-4 py-2.5 text-center">
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleRemoveAssignment(a.id)}
+                            aria-label={tTeam("remove", locale)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium text-danger transition-colors hover:bg-danger/10 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>{tTeam("remove", locale)}</span>
+                          </button>
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   ATTACHMENTS_BUCKET,
   MULTIPART_OVERHEAD_BYTES,
-  buildAttachmentStoragePath,
   canRoleUploadEntityAttachments,
   computeSha256Hex,
   detectAttachmentFormat,
@@ -14,7 +13,6 @@ import {
   isSameOriginRequest,
   isValidUuid,
   sanitizeDisplayFileName,
-  type AttachmentEntityType,
 } from "@/lib/attachments";
 import { AUTH_ERROR_MESSAGES_AR, getCurrentUserProfile } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -25,13 +23,6 @@ export const maxDuration = 60;
 const NO_STORE_HEADERS = {
   "Cache-Control": "private, no-store, max-age=0",
 } as const;
-
-const ENTITY_TABLE_MAP: Record<AttachmentEntityType, string> = {
-  site_daily_log: "site_daily_logs",
-  actual_cost: "actual_costs",
-  change_order: "change_orders",
-  ipc: "ipc_certificates",
-};
 
 function errorJson(code: string, message: string, status: number): NextResponse {
   return NextResponse.json(
@@ -104,6 +95,7 @@ export async function POST(request: NextRequest) {
   const entityIdRaw = formData.get("entity_id");
   const categoryRaw = formData.get("category");
   const notesRaw = formData.get("notes");
+  const supersedesIdRaw = formData.get("supersedes_id");
   const file = formData.get("file");
 
   if (!isAttachmentEntityType(entityTypeRaw)) {
@@ -118,9 +110,17 @@ export async function POST(request: NextRequest) {
   if (!isAllowedCategoryForEntity(entityTypeRaw, categoryRaw)) {
     return errorJson(
       "INVALID_CATEGORY_FOR_ENTITY",
-      "تصنيفا صور قبل وبعد متاحان ليوميات الموقع فقط.",
+      "تصنيفات صور الموقع متاحة ليوميات الموقع فقط.",
       400
     );
+  }
+
+  const supersedesId =
+    typeof supersedesIdRaw === "string" && supersedesIdRaw.trim().length > 0
+      ? supersedesIdRaw.trim()
+      : null;
+  if (supersedesId !== null && !isValidUuid(supersedesId)) {
+    return errorJson("INVALID_SUPERSEDES_ID", "معرف المرفق السابق غير صالح.", 400);
   }
 
   // 3) Permission check (early role check; SQL RLS/RPC remains source of truth)
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
     return errorJson("FORBIDDEN", AUTH_ERROR_MESSAGES_AR.forbidden, 403);
   }
 
-  // 4) Size validation (reject empty and > ATTACHMENTS_MAX_MB)
+  // 4) Size validation (reject empty and > 4 MB)
   if (!(file instanceof File)) {
     return errorJson("MISSING_FILE", "يرجى إرفاق ملف صالح للرفع.", 400);
   }
@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 5) Magic bytes & deep ZIP/OOXML inspection (reject fake ZIPs & macros)
+  // 5) Magic bytes & deep ZIP/OOXML inspection (strictly PDF, JPEG, PNG, WebP, XLSX)
   const detected = detectAttachmentFormat(buffer);
   if (!detected.ok) {
     return errorJson(detected.code, detected.message, 400);
@@ -170,43 +170,47 @@ export async function POST(request: NextRequest) {
       ? notesRaw.trim().slice(0, 1000)
       : null;
 
-  // 7) Resolve entity project_id using caller's session (enforces RLS)
   const supabase = await createSupabaseServerClient();
-  const tableName = ENTITY_TABLE_MAP[entityTypeRaw];
+  const trimmedEntityId = entityIdRaw.trim();
 
-  const { data: entityRow, error: entityError } = await supabase
-    .from(tableName)
-    .select("id, project_id")
-    .eq("id", entityIdRaw.trim())
-    .maybeSingle();
-
-  if (entityError || !entityRow) {
-    return errorJson(
-      "ENTITY_NOT_FOUND",
-      "السجل المرتبط غير موجود أو ليس لديك صلاحية للوصول إليه.",
-      404
-    );
-  }
-
-  if (typeof entityRow.project_id !== "string" || !isValidUuid(entityRow.project_id)) {
-    return errorJson(
-      "ENTITY_MISSING_PROJECT",
-      "لا يمكن رفع مرفق لسجل غير مرتبط بمشروع.",
-      400
-    );
-  }
-
-  const storagePath = buildAttachmentStoragePath(
-    entityRow.project_id,
-    entityTypeRaw,
-    entityIdRaw.trim(),
-    detected.format.ext
+  // 7) Step 1: create_attachment_intent (locks parent FOR SHARE, builds path server-side)
+  const { data: intentRow, error: intentError } = await supabase.rpc(
+    "create_attachment_intent",
+    {
+      p_entity_type: entityTypeRaw,
+      p_entity_id: trimmedEntityId,
+      p_category: categoryRaw,
+      p_file_name: displayName,
+      p_mime_type: detected.format.mimeType,
+      p_expected_size_bytes: buffer.length,
+      p_supersedes_id: supersedesId,
+      p_notes: notes,
+      p_sha256: sha256,
+    }
   );
 
-  // 8) Upload with user's session (no service_role)
+  if (intentError || !intentRow) {
+    const code = intentError?.code === "42501" ? "FORBIDDEN" : "INTENT_FAILED";
+    const status = intentError?.code === "42501" ? 403 : 400;
+    return errorJson(
+      code,
+      intentError?.message || "تعذر إنشاء طلب رفع المرفق أو أن السجل مقفل.",
+      status
+    );
+  }
+
+  const intentRecord = intentRow as { id?: string; storage_path?: string };
+  if (
+    typeof intentRecord.id !== "string" ||
+    typeof intentRecord.storage_path !== "string"
+  ) {
+    return errorJson("INTENT_FAILED", "استجابة غير مكتملة من خادم المرفقات.", 500);
+  }
+
+  // 8) Step 2: Upload bytes with user's JWT (upsert: false; Storage INSERT requires pending intent)
   const { error: uploadError } = await supabase.storage
     .from(ATTACHMENTS_BUCKET)
-    .upload(storagePath, buffer, {
+    .upload(intentRecord.storage_path, buffer, {
       contentType: detected.format.mimeType,
       upsert: false,
     });
@@ -219,46 +223,53 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 9) Register attachment via SECURITY DEFINER RPC
-  const { data: registered, error: rpcError } = await supabase.rpc(
-    "register_attachment",
+  // 9) Step 3: finalize_attachment (re-locks parent FOR SHARE, reads real size/MIME from storage.objects)
+  const { data: finalized, error: finalizeError } = await supabase.rpc(
+    "finalize_attachment",
     {
-      p_entity_type: entityTypeRaw,
-      p_entity_id: entityIdRaw.trim(),
-      p_category: categoryRaw,
-      p_storage_path: storagePath,
-      p_file_name: displayName,
+      p_attachment_id: intentRecord.id,
       p_sha256: sha256,
-      p_notes: notes,
-      p_project_id: entityRow.project_id,
     }
   );
 
-  if (rpcError || !registered) {
-    // 10) Cleanup uploaded object if RPC registration fails
-    const { error: removeError } = await supabase.storage
-      .from(ATTACHMENTS_BUCKET)
-      .remove([storagePath]);
-
-    if (removeError) {
-      console.error(
-        "[attachments/upload] Failed to clean up unregistered object:",
-        storagePath,
-        removeError.message
-      );
-    }
-
-    const code = rpcError?.code === "42501" ? "FORBIDDEN" : "REGISTER_FAILED";
-    const status = rpcError?.code === "42501" ? 403 : 400;
+  if (finalizeError || !finalized) {
+    const code = finalizeError?.code === "42501" ? "FORBIDDEN" : "FINALIZE_FAILED";
+    const status = finalizeError?.code === "42501" ? 403 : 400;
     return errorJson(
       code,
-      "تعذر تسجيل بيانات المرفق بعد الرفع، وتم إلغاء العملية.",
+      finalizeError?.message || "تعذر اعتماد المرفق بعد الرفع (ربما تم قفل السجل أثناء الرفع).",
       status
     );
   }
 
+  // 10) Non-blocking duplicate SHA-256 warning across records the caller may read
+  let duplicateWarning = false;
+  let duplicateCount = 0;
+  try {
+    const { data: dupRows } = await supabase
+      .from("attachments")
+      .select("id")
+      .eq("sha256", sha256)
+      .eq("status", "ready")
+      .is("deleted_at", null)
+      .neq("entity_id", trimmedEntityId)
+      .limit(5);
+
+    if (Array.isArray(dupRows) && dupRows.length > 0) {
+      duplicateWarning = true;
+      duplicateCount = dupRows.length;
+    }
+  } catch {
+    // Non-blocking warning check
+  }
+
   return NextResponse.json(
-    { ok: true, attachment: registered },
+    {
+      ok: true,
+      attachment: finalized,
+      duplicateWarning,
+      duplicateCount,
+    },
     { status: 201, headers: NO_STORE_HEADERS }
   );
 }

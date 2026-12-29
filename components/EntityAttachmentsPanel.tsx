@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Download,
   Eye,
@@ -10,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   Loader2,
+  Lock,
   Paperclip,
   RefreshCw,
   Trash2,
@@ -22,7 +24,9 @@ import {
   DEFAULT_ATTACHMENTS_MAX_MB,
   canRoleSoftDeleteAttachment,
   formatAttachmentSize,
+  getAttachmentLockMode,
   getCategoriesForEntity,
+  isHeicFile,
   isImageMime,
   type AttachmentCategory,
   type AttachmentEntityType,
@@ -147,6 +151,8 @@ export function EntityAttachmentsPanel({
   const initialCategory = allowedCategories.includes(defaultCategory)
     ? defaultCategory
     : allowedCategories[0];
+  const lockMode = getAttachmentLockMode(entityType, entityStatus);
+  const canAddNow = canUpload && lockMode !== "locked";
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadingRef = useRef(false);
@@ -158,13 +164,16 @@ export function EntityAttachmentsPanel({
   const [category, setCategory] = useState<AttachmentCategory>(initialCategory);
   const [notes, setNotes] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [supersedesTarget, setSupersedesTarget] =
+    useState<AttachmentRecord | null>(null);
   const [uploading, setUploading] = useState(false);
 
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
 
   const [feedback, setFeedback] = useState<{
-    tone: "success" | "error";
+    tone: "success" | "error" | "warning";
     message: string;
   } | null>(null);
 
@@ -181,10 +190,11 @@ export function EntityAttachmentsPanel({
       const { data, error } = await supabase
         .from("attachments")
         .select(
-          "id, project_id, entity_type, entity_id, category, storage_path, file_name, mime_type, file_size_bytes, sha256, notes, uploaded_by, created_at, deleted_at, deleted_by"
+          "id, project_id, entity_type, entity_id, category, storage_path, file_name, mime_type, file_size_bytes, sha256, notes, uploaded_by, created_at, deleted_at, deleted_by, status, version, supersedes_id, delete_reason"
         )
         .eq("entity_type", entityType)
         .eq("entity_id", entityId)
+        .eq("status", "ready")
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
 
@@ -211,10 +221,11 @@ export function EntityAttachmentsPanel({
         const { data, error } = await supabase
           .from("attachments")
           .select(
-            "id, project_id, entity_type, entity_id, category, storage_path, file_name, mime_type, file_size_bytes, sha256, notes, uploaded_by, created_at, deleted_at, deleted_by"
+            "id, project_id, entity_type, entity_id, category, storage_path, file_name, mime_type, file_size_bytes, sha256, notes, uploaded_by, created_at, deleted_at, deleted_by, status, version, supersedes_id, delete_reason"
           )
           .eq("entity_type", entityType)
           .eq("entity_id", entityId)
+          .eq("status", "ready")
           .is("deleted_at", null)
           .order("created_at", { ascending: false });
 
@@ -247,11 +258,20 @@ export function EntityAttachmentsPanel({
 
   const handleUpload = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!canUpload || uploadingRef.current) return;
+    if (!canAddNow || uploadingRef.current) return;
 
     setFeedback(null);
     if (!selectedFile) {
       setFeedback({ tone: "error", message: "يرجى اختيار ملف أولاً قبل الرفع." });
+      return;
+    }
+
+    if (isHeicFile(selectedFile.name, selectedFile.type)) {
+      setFeedback({
+        tone: "error",
+        message:
+          "صيغة HEIC/HEIF غير مدعومة مباشرة في هذا المتصفح. يرجى تحويل الصورة إلى JPEG أو PNG أو التقاطها بصيغة متوافقة ثم إعادة الرفع.",
+      });
       return;
     }
 
@@ -291,6 +311,9 @@ export function EntityAttachmentsPanel({
       formData.append("entity_type", entityType);
       formData.append("entity_id", entityId);
       formData.append("category", category);
+      if (supersedesTarget) {
+        formData.append("supersedes_id", supersedesTarget.id);
+      }
       if (notes.trim()) {
         formData.append("notes", notes.trim());
       }
@@ -304,6 +327,8 @@ export function EntityAttachmentsPanel({
       const payload = (await response.json().catch(() => null)) as {
         ok?: boolean;
         message?: string;
+        duplicateWarning?: boolean;
+        duplicateCount?: number;
       } | null;
 
       if (!response.ok || !payload?.ok) {
@@ -315,14 +340,22 @@ export function EntityAttachmentsPanel({
       }
 
       setSelectedFile(null);
+      setSupersedesTarget(null);
       setNotes("");
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
-      setFeedback({
-        tone: "success",
-        message: `تم رفع المرفق وتوثيقه بنجاح${compressionNote}.`,
-      });
+      if (payload.duplicateWarning) {
+        setFeedback({
+          tone: "warning",
+          message: `تم رفع المرفق بنجاح${compressionNote}، لكن تنبيه: يوجد نفس الملف (مطابقة بصمة SHA-256) في ${payload.duplicateCount ?? 1} سجل آخر (احتمال تكرار فاتورة).`,
+        });
+      } else {
+        setFeedback({
+          tone: "success",
+          message: `تم رفع المرفق وتوثيقه بنجاح${compressionNote}.`,
+        });
+      }
       await fetchAttachments();
     } catch {
       setFeedback({
@@ -395,13 +428,23 @@ export function EntityAttachmentsPanel({
 
   const handleConfirmDelete = async (item: AttachmentRecord) => {
     if (actionBusyId) return;
+    const trimmedReason = deleteReason.trim();
+    if (!trimmedReason) {
+      setFeedback({
+        tone: "error",
+        message: "يرجى إدخال سبب الحذف الإلزامي قبل التأكيد.",
+      });
+      return;
+    }
+
     setActionBusyId(item.id);
     setFeedback(null);
 
     try {
       const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.rpc("soft_delete_attachment", {
+      const { error } = await supabase.rpc("delete_record_attachment", {
         p_attachment_id: item.id,
+        p_reason: trimmedReason,
       });
 
       if (error) {
@@ -409,16 +452,17 @@ export function EntityAttachmentsPanel({
           tone: "error",
           message:
             error.code === "42501"
-              ? "غير مصرح لك بحذف هذا المرفق."
+              ? "غير مصرح لك بحذف هذا المرفق أو أن السجل مقفل."
               : "تعذر حذف المرفق. يرجى المحاولة مرة أخرى.",
         });
         return;
       }
 
       setConfirmDeleteId(null);
+      setDeleteReason("");
       setFeedback({
         tone: "success",
-        message: "تم حذف المرفق بنجاح (حذف منطقي مع بقاء السجل في التدقيق).",
+        message: "تم حذف المرفق بنجاح (حذف منطقي مع توثيق السبب في سجل التدقيق).",
       });
       await fetchAttachments();
     } catch {
@@ -434,20 +478,31 @@ export function EntityAttachmentsPanel({
   return (
     <section
       dir="rtl"
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-border dark:bg-card sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Paperclip className="h-4 w-4 text-sky-700" />
-          <h3 className="text-sm font-bold text-slate-900">
+        <div className="flex flex-wrap items-center gap-2">
+          <Paperclip className="h-4 w-4 text-sky-700 dark:text-accent" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-foreground">
             {title} ({items.length})
           </h3>
+          {lockMode === "locked" ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800 ring-1 ring-inset ring-red-200 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-400/30">
+              <Lock className="h-3 w-3" />
+              <span>مقفل ({entityStatus ?? "—"})</span>
+            </span>
+          ) : lockMode === "add_only" ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
+              <Lock className="h-3 w-3" />
+              <span>إضافة فقط — لا يمكن الحذف أو الاستبدال</span>
+            </span>
+          ) : null}
         </div>
         <button
           type="button"
           onClick={() => void fetchAttachments()}
           disabled={loading}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-border dark:text-muted-foreground dark:hover:bg-muted"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           <span>تحديث</span>
@@ -459,13 +514,17 @@ export function EntityAttachmentsPanel({
           role={feedback.tone === "error" ? "alert" : "status"}
           className={`flex items-start justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
             feedback.tone === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-800"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+              : feedback.tone === "warning"
+                ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                : "border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
           }`}
         >
           <div className="flex items-start gap-2">
             {feedback.tone === "success" ? (
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : feedback.tone === "warning" ? (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             ) : (
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             )}
@@ -482,21 +541,37 @@ export function EntityAttachmentsPanel({
         </div>
       ) : null}
 
-      {canUpload ? (
+      {canAddNow ? (
         <form
           onSubmit={(e) => void handleUpload(e)}
-          className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+          className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-border dark:bg-muted/30"
         >
+          {supersedesTarget ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+              <span>
+                رفع إصدار جديد بديل عن: <strong>{supersedesTarget.file_name}</strong> (v
+                {(supersedesTarget.version ?? 1) + 1})
+              </span>
+              <button
+                type="button"
+                onClick={() => setSupersedesTarget(null)}
+                className="text-sky-700 hover:underline dark:text-sky-300"
+              >
+                إلغاء الاستبدال
+              </button>
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-foreground">
                 تصنيف المرفق
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as AttachmentCategory)}
                 disabled={uploading}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-border dark:bg-background dark:text-foreground"
               >
                 {allowedCategories.map((cat) => (
                   <option key={cat} value={cat}>
@@ -507,23 +582,23 @@ export function EntityAttachmentsPanel({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-foreground">
                 الملف (حتى {DEFAULT_ATTACHMENTS_MAX_MB} ميجابايت)
               </label>
               <input
                 ref={fileInputRef}
                 type="file"
                 disabled={uploading}
-                accept=".png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx,image/png,image/jpeg,image/webp,application/pdf"
+                accept=".png,.jpg,.jpeg,.webp,.pdf,.xlsx,image/png,image/jpeg,image/webp,application/pdf"
                 onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 file:me-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-800 hover:file:bg-sky-100"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 file:me-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-800 hover:file:bg-sky-100 dark:border-border dark:bg-background dark:text-foreground"
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
             <div className="flex-1">
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-foreground">
                 ملاحظة (اختياري)
               </label>
               <input
@@ -533,7 +608,7 @@ export function EntityAttachmentsPanel({
                 onChange={(e) => setNotes(e.target.value)}
                 disabled={uploading}
                 placeholder="وصف مختصر للدليل أو رقم الفاتورة..."
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-border dark:bg-background dark:text-foreground"
               />
             </div>
 
@@ -550,28 +625,28 @@ export function EntityAttachmentsPanel({
               <span>{uploading ? "جاري الرفع..." : "رفع المرفق"}</span>
             </button>
           </div>
-          <p className="text-[11px] text-slate-500">
-            الصيغ المدعومة: PNG، JPG، WebP، PDF، DOCX، XLSX. يتم ضغط صور الموبايل الكبيرة تلقائياً قبل الرفع.
+          <p className="text-[11px] text-slate-500 dark:text-muted-foreground">
+            الصيغ المدعومة فقط: PDF، JPEG، PNG، WebP، XLSX. يتم ضغط صور الموبايل الكبيرة تلقائياً قبل الرفع (لا يتم ضغط PDF أو XLSX).
           </p>
         </form>
       ) : null}
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500">
+        <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500 dark:text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span>جاري تحميل المرفقات...</span>
         </div>
       ) : loadError ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-4 py-6 text-center text-xs text-red-800">
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-4 py-6 text-center text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
           <AlertCircle className="h-5 w-5" />
           <p>{loadError}</p>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-7 text-center text-xs text-slate-500">
+        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-7 text-center text-xs text-slate-500 dark:border-border dark:bg-muted/20 dark:text-muted-foreground">
           لا توجد مرفقات مسجلة لهذا السجل حتى الآن.
         </div>
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-border dark:border-border">
           {items.map((item) => {
             const isBusy = actionBusyId === item.id;
             const canDelete = canRoleSoftDeleteAttachment({
@@ -582,19 +657,21 @@ export function EntityAttachmentsPanel({
               entityStatus,
               canUpload,
             });
+            const canReplace = canUpload && lockMode === "writable";
             const isConfirming = confirmDeleteId === item.id;
             const isImg = isImageMime(item.mime_type);
             const isPdf = item.mime_type === "application/pdf";
+            const versionNum = item.version ?? 1;
 
             return (
               <li
                 key={item.id}
-                className="flex flex-col gap-2.5 px-3.5 py-3 hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2.5 px-3.5 py-3 hover:bg-slate-50/60 dark:hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     {getFileIcon(item.mime_type)}
-                    <span className="truncate text-xs font-semibold text-slate-900">
+                    <span className="truncate text-xs font-semibold text-slate-900 dark:text-foreground">
                       {item.file_name}
                     </span>
                     <span
@@ -602,8 +679,16 @@ export function EntityAttachmentsPanel({
                     >
                       {ATTACHMENT_CATEGORY_LABELS_AR[item.category]}
                     </span>
+                    <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-slate-700 dark:bg-muted dark:text-muted-foreground">
+                      v{versionNum}
+                    </span>
+                    {item.supersedes_id ? (
+                      <span className="text-[10px] text-sky-700 dark:text-accent">
+                        (تحديث لإصدار سابق)
+                      </span>
+                    ) : null}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-muted-foreground">
                     <span className="tabular-nums">
                       {formatAttachmentSize(item.file_size_bytes)}
                     </span>
@@ -616,7 +701,9 @@ export function EntityAttachmentsPanel({
                     <span>{formatRiyadhDate(item.created_at)}</span>
                   </div>
                   {item.notes ? (
-                    <p className="text-[11px] text-slate-600">{item.notes}</p>
+                    <p className="text-[11px] text-slate-600 dark:text-muted-foreground">
+                      {item.notes}
+                    </p>
                   ) : null}
                 </div>
 
@@ -625,7 +712,7 @@ export function EntityAttachmentsPanel({
                     type="button"
                     disabled={isBusy}
                     onClick={() => void handleOpenAttachment(item)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-border dark:bg-background dark:text-foreground dark:hover:bg-muted"
                   >
                     {isBusy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -637,12 +724,36 @@ export function EntityAttachmentsPanel({
                     <span>{isImg ? "معاينة" : isPdf ? "عرض" : "تنزيل"}</span>
                   </button>
 
+                  {canReplace ? (
+                    <button
+                      type="button"
+                      disabled={isBusy || uploading}
+                      onClick={() => {
+                        setSupersedesTarget(item);
+                        setCategory(item.category);
+                        fileInputRef.current?.focus();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-800 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>إصدار جديد</span>
+                    </button>
+                  ) : null}
+
                   {canDelete ? (
                     isConfirming ? (
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <input
+                          type="text"
+                          value={deleteReason}
+                          onChange={(e) => setDeleteReason(e.target.value)}
+                          placeholder="سبب الحذف (إلزامي)..."
+                          maxLength={1000}
+                          className="w-40 rounded-lg border border-red-300 bg-white px-2 py-1 text-xs text-slate-900 dark:border-red-500/40 dark:bg-background dark:text-foreground"
+                        />
                         <button
                           type="button"
-                          disabled={isBusy}
+                          disabled={isBusy || !deleteReason.trim()}
                           onClick={() => void handleConfirmDelete(item)}
                           className="rounded-lg bg-red-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
                         >
@@ -651,8 +762,11 @@ export function EntityAttachmentsPanel({
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                          onClick={() => {
+                            setConfirmDeleteId(null);
+                            setDeleteReason("");
+                          }}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-border dark:bg-background dark:text-muted-foreground"
                         >
                           إلغاء
                         </button>
@@ -661,8 +775,11 @@ export function EntityAttachmentsPanel({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => setConfirmDeleteId(item.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                        onClick={() => {
+                          setConfirmDeleteId(item.id);
+                          setDeleteReason("");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>حذف</span>

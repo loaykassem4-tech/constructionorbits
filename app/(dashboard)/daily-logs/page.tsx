@@ -156,6 +156,18 @@ export default async function DailyLogsPage({
 
       {error ? (
         <ErrorBanner message={error} />
+      ) : user.role === "site_engineer" && projects.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center shadow-xs">
+          <h2 className="text-base font-bold text-foreground">
+            لا توجد مشاريع مسندة إليك حالياً
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            لم يتم إسناد أي مشروع نشط إلى حسابك بعد. يرجى التواصل مع مدير النظام لإسنادك إلى مشاريعك قبل تسجيل أو عرض يوميات الموقع.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            No active project is currently assigned to your account. Please contact your system administrator.
+          </p>
+        </div>
       ) : (
         <>
           <DailyLogsTable

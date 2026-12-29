@@ -15,31 +15,75 @@ export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
 export const ATTACHMENT_CATEGORIES = [
   "before_photo",
   "after_photo",
+  "site_photo_before",
+  "site_photo_after",
   "invoice",
+  "delivery_note",
+  "measurement_sheet",
   "approval",
+  "drawing",
   "general",
+  "other",
 ] as const;
 
 export type AttachmentCategory = (typeof ATTACHMENT_CATEGORIES)[number];
 
+export type AttachmentLockMode = "writable" | "add_only" | "locked";
+
 export const ATTACHMENT_CATEGORY_LABELS_AR: Record<AttachmentCategory, string> = {
   before_photo: "قبل التنفيذ",
   after_photo: "بعد التنفيذ",
+  site_photo_before: "صورة موقع (قبل)",
+  site_photo_after: "صورة موقع (بعد)",
   invoice: "فاتورة / مستند صرف",
+  delivery_note: "إشعار تسليم",
+  measurement_sheet: "كشف حصر كميات",
   approval: "اعتماد / موافقة",
+  drawing: "مخطط هندسي",
   general: "مستند عام",
+  other: "أخرى",
+};
+
+export const ATTACHMENT_CATEGORY_LABELS_EN: Record<AttachmentCategory, string> = {
+  before_photo: "Before Execution",
+  after_photo: "After Execution",
+  site_photo_before: "Site Photo (Before)",
+  site_photo_after: "Site Photo (After)",
+  invoice: "Invoice / Payment Doc",
+  delivery_note: "Delivery Note",
+  measurement_sheet: "Measurement Sheet",
+  approval: "Approval",
+  drawing: "Drawing",
+  general: "General Document",
+  other: "Other",
 };
 
 export const ATTACHMENT_CATEGORY_BADGE_CLASSES: Record<
   AttachmentCategory,
   string
 > = {
-  before_photo: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+  before_photo:
+    "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
   after_photo:
-    "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
-  invoice: "bg-indigo-50 text-indigo-800 ring-1 ring-inset ring-indigo-200",
-  approval: "bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-200",
-  general: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
+    "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
+  site_photo_before:
+    "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30",
+  site_photo_after:
+    "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/30",
+  invoice:
+    "bg-indigo-50 text-indigo-800 ring-1 ring-inset ring-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-200 dark:ring-indigo-400/30",
+  delivery_note:
+    "bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-200 dark:bg-teal-500/15 dark:text-teal-200 dark:ring-teal-400/30",
+  measurement_sheet:
+    "bg-violet-50 text-violet-800 ring-1 ring-inset ring-violet-200 dark:bg-violet-500/15 dark:text-violet-200 dark:ring-violet-400/30",
+  approval:
+    "bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-200 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30",
+  drawing:
+    "bg-cyan-50 text-cyan-800 ring-1 ring-inset ring-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-200 dark:ring-cyan-400/30",
+  general:
+    "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-500/20 dark:text-slate-200 dark:ring-slate-400/30",
+  other:
+    "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-500/20 dark:text-slate-200 dark:ring-slate-400/30",
 };
 
 export interface AttachmentRecord {
@@ -58,18 +102,58 @@ export interface AttachmentRecord {
   created_at: string;
   deleted_at: string | null;
   deleted_by: string | null;
+  status?: "pending" | "ready";
+  version?: number;
+  supersedes_id?: string | null;
+  delete_reason?: string | null;
 }
 
 export function getCategoriesForEntity(
   entityType: AttachmentEntityType
 ): readonly AttachmentCategory[] {
   if (entityType === "site_daily_log") {
-    return ["before_photo", "after_photo", "general"];
+    return [
+      "site_photo_before",
+      "site_photo_after",
+      "before_photo",
+      "after_photo",
+      "delivery_note",
+      "measurement_sheet",
+      "drawing",
+      "other",
+      "general",
+    ];
   }
   if (entityType === "actual_cost") {
-    return ["invoice", "approval", "general"];
+    return ["invoice", "delivery_note", "measurement_sheet", "approval", "other", "general"];
   }
-  return ["approval", "invoice", "general"];
+  return ["approval", "invoice", "measurement_sheet", "drawing", "other", "general"];
+}
+
+export function getAttachmentLockMode(
+  entityType: AttachmentEntityType,
+  entityStatus: string | null | undefined
+): AttachmentLockMode {
+  const status = (entityStatus ?? "").trim().toLowerCase();
+  if (!status) {
+    return "locked";
+  }
+
+  if (entityType === "actual_cost") {
+    if (status === "draft") return "writable";
+    if (status === "submitted" || status === "approved") return "add_only";
+    return "locked";
+  }
+
+  if (status === "draft") return "writable";
+  if (status === "submitted") return "add_only";
+  return "locked";
+}
+
+export function isHeicFile(fileName: string, mimeType: string): boolean {
+  const mime = mimeType.toLowerCase();
+  if (mime === "image/heic" || mime === "image/heif") return true;
+  return /\.(heic|heif)$/i.test(fileName);
 }
 
 export function isPreviewableMime(mimeType: string): boolean {
@@ -99,7 +183,13 @@ export function canRoleUploadEntityAttachments(
 ): boolean {
   switch (entityType) {
     case "actual_cost":
-      return role === "admin" || role === "pm" || role === "finance";
+      // Phase 7 Locked Decision #1: tech_office may upload supporting docs on actual costs
+      return (
+        role === "admin" ||
+        role === "pm" ||
+        role === "tech_office" ||
+        role === "finance"
+      );
     case "ipc":
       return (
         role === "admin" ||
@@ -130,16 +220,16 @@ export function canRoleSoftDeleteAttachment(params: {
   const { role, currentUserId, uploadedBy, entityType, entityStatus, canUpload } =
     params;
 
+  // Phase 7: locked and add_only records reject deletes for ALL roles including admin
+  if (getAttachmentLockMode(entityType, entityStatus) !== "writable") {
+    return false;
+  }
+
   if (role === "admin" || role === "pm") {
     return true;
   }
 
-  return (
-    uploadedBy === currentUserId &&
-    canUpload &&
-    entityType !== "actual_cost" &&
-    entityStatus === "draft"
-  );
+  return uploadedBy === currentUserId && canUpload;
 }
 
 export function formatAttachmentSize(bytes: number): string {
