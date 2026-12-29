@@ -23,7 +23,14 @@ import {
   beginP6ImportBatchAction,
   finalizeP6ImportBatchAction,
 } from "@/app/(dashboard)/projects/[id]/activities/actions";
-import { tXer, type Locale } from "@/lib/i18n";
+import { ExportButtons } from "@/components/ExportButtons";
+import { getP6ActivityExportColumns } from "@/lib/export-schemas";
+import {
+  asWorkbookSheet,
+  downloadCsv,
+  downloadXlsx,
+} from "@/lib/export-tabular";
+import { tExport, tXer, type Locale } from "@/lib/i18n";
 import type {
   P6ActivityRow,
   P6BatchSummary,
@@ -799,6 +806,40 @@ export function P6SchedulePanel({
                   className="w-full rounded-lg border border-border bg-background py-1.5 pe-3 ps-8 text-xs text-foreground sm:w-56"
                 />
               </div>
+              <ExportButtons
+                size="xs"
+                locale={locale}
+                disabled={filteredRows.length === 0}
+                onExportXlsx={() => {
+                  const columns = getP6ActivityExportColumns(locale, (taskId) =>
+                    (predCountMap.get(taskId) ?? []).join("; ")
+                  );
+                  downloadXlsx({
+                    report: "XER_Activities",
+                    scope: activeBatch?.proj_short_name ?? projectId.slice(0, 8),
+                    locale,
+                    sheets: [
+                      asWorkbookSheet({
+                        name: tExport("sheet_xer_activities", locale),
+                        columns,
+                        rows: filteredRows,
+                      }),
+                    ],
+                  });
+                }}
+                onExportCsv={() => {
+                  const columns = getP6ActivityExportColumns(locale, (taskId) =>
+                    (predCountMap.get(taskId) ?? []).join("; ")
+                  );
+                  downloadCsv({
+                    report: "XER_Activities",
+                    scope: activeBatch?.proj_short_name ?? projectId.slice(0, 8),
+                    locale,
+                    columns,
+                    rows: filteredRows,
+                  });
+                }}
+              />
             </div>
           </div>
 

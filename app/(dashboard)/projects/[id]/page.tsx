@@ -526,6 +526,8 @@ export default async function ProjectDetailPage({
       {canReadCosting ? (
         <BoqMarginRiskAlertsPanel
           projectId={project.id}
+          projectCode={project.project_code}
+          userRole={user.role}
           alerts={marginAlertsRes.alerts}
           breakdowns={breakdownsRes.breakdowns}
           catalogItems={catalogRes.items}

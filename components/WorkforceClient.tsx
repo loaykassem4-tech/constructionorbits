@@ -18,7 +18,18 @@ import {
   reversePayrollSheetAction,
   upsertWorkerAction,
 } from "@/app/(dashboard)/workforce/actions";
+import { ExportButtons } from "@/components/ExportButtons";
+import {
+  getPayrollSheetExportColumns,
+  getUnallocatedCostExportColumns,
+} from "@/lib/export-schemas";
+import {
+  asWorkbookSheet,
+  downloadCsv,
+  downloadXlsx,
+} from "@/lib/export-tabular";
 import { formatRiyadhDate, formatSAR } from "@/lib/format";
+import { tExport } from "@/lib/i18n";
 import type {
   PayrollSheetRow,
   ProjectOption,
@@ -350,24 +361,78 @@ export function WorkforceClient({
           })}
         </div>
 
-        {canWrite ? (
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setTab("workers");
-                setShowWorkerForm((v) => !v);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-xs hover:bg-primary-hover"
-            >
-              <Plus className="h-4 w-4" />
-              <span>إضافة عامل / موظف</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab("sheets");
-                setShowSheetForm((v) => !v);
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButtons
+            disabled={sheets.length === 0 && unallocatedCosts.length === 0}
+            xlsxLabel={tExport("btn_excel_all", "ar")}
+            csvLabel={
+              tab === "unallocated"
+                ? tExport("btn_csv_unallocated", "ar")
+                : tExport("btn_csv_sheets", "ar")
+            }
+            onExportXlsx={() => {
+              const sheetCols = getPayrollSheetExportColumns("ar", (pid) =>
+                pid ? projectsMap.get(pid)?.name ?? "—" : "متعدد / غير محمّل"
+              );
+              const unallocCols = getUnallocatedCostExportColumns("ar");
+              downloadXlsx({
+                report: "Payroll_Workforce",
+                scope: "All",
+                locale: "ar",
+                sheets: [
+                  asWorkbookSheet({
+                    name: tExport("sheet_payroll_sheets", "ar"),
+                    columns: sheetCols,
+                    rows: sheets,
+                  }),
+                  asWorkbookSheet({
+                    name: tExport("sheet_unallocated_costs", "ar"),
+                    columns: unallocCols,
+                    rows: unallocatedCosts,
+                  }),
+                ],
+              });
+            }}
+            onExportCsv={() => {
+              if (tab === "unallocated") {
+                downloadCsv({
+                  report: "Unallocated_Staff",
+                  scope: "All",
+                  locale: "ar",
+                  columns: getUnallocatedCostExportColumns("ar"),
+                  rows: unallocatedCosts,
+                });
+                return;
+              }
+              downloadCsv({
+                report: "Payroll_Sheets",
+                scope: "All",
+                locale: "ar",
+                columns: getPayrollSheetExportColumns("ar", (pid) =>
+                  pid ? projectsMap.get(pid)?.name ?? "—" : "متعدد / غير محمّل"
+                ),
+                rows: sheets,
+              });
+            }}
+          />
+          {canWrite ? (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("workers");
+                  setShowWorkerForm((v) => !v);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-xs hover:bg-primary-hover"
+              >
+                <Plus className="h-4 w-4" />
+                <span>إضافة عامل / موظف</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("sheets");
+                  setShowSheetForm((v) => !v);
               }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-muted"
             >
@@ -376,6 +441,7 @@ export function WorkforceClient({
             </button>
           </div>
         ) : null}
+        </div>
       </div>
 
       {/* TAB 1: Workers */}

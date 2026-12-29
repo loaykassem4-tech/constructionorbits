@@ -274,3 +274,67 @@ export type XerMessageKey = keyof typeof XER_MESSAGES;
 export function tXer(key: XerMessageKey, locale: Locale = DEFAULT_LOCALE): string {
   return XER_MESSAGES[key][locale];
 }
+
+export const EXPORT_MESSAGES = {
+  btn_excel: {
+    ar: "تصدير Excel",
+    en: "Export Excel",
+  },
+  btn_csv: {
+    ar: "تصدير CSV",
+    en: "Export CSV",
+  },
+  btn_excel_all: {
+    ar: "تصدير الكل (Excel)",
+    en: "Export All (Excel)",
+  },
+  btn_csv_sheets: {
+    ar: "كشوف الأجور (CSV)",
+    en: "Payroll Sheets (CSV)",
+  },
+  btn_csv_unallocated: {
+    ar: "غير محمّلة (CSV)",
+    en: "Unallocated (CSV)",
+  },
+  btn_csv_holders: {
+    ar: "الأرصدة (CSV)",
+    en: "Balances (CSV)",
+  },
+  btn_csv_ledger: {
+    ar: "الدفتر (CSV)",
+    en: "Ledger (CSV)",
+  },
+  sheet_boq_margin: {
+    ar: "بنود BOQ والهوامش",
+    en: "BOQ & Margin",
+  },
+  sheet_payroll_sheets: {
+    ar: "كشوف الأجور",
+    en: "Payroll Sheets",
+  },
+  sheet_unallocated_costs: {
+    ar: "تكاليف غير محمّلة",
+    en: "Unallocated Costs",
+  },
+  sheet_custody_holders: {
+    ar: "أرصدة العُهَد",
+    en: "Custody Balances",
+  },
+  sheet_custody_ledger: {
+    ar: "دفتر حركات العُهَد",
+    en: "Custody Ledger",
+  },
+  sheet_xer_activities: {
+    ar: "أنشطة P6 XER",
+    en: "P6 XER Activities",
+  },
+} as const;
+
+export type ExportMessageKey = keyof typeof EXPORT_MESSAGES;
+
+export function tExport(
+  key: ExportMessageKey,
+  locale: Locale = DEFAULT_LOCALE
+): string {
+  return EXPORT_MESSAGES[key][locale];
+}

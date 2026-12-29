@@ -26,7 +26,18 @@ import {
   type FieldExpenseSubCategory,
   type PaymentSource,
 } from "@/lib/custodies";
+import { ExportButtons } from "@/components/ExportButtons";
+import {
+  getCustodyHolderExportColumns,
+  getCustodyLedgerExportColumns,
+} from "@/lib/export-schemas";
+import {
+  asWorkbookSheet,
+  downloadCsv,
+  downloadXlsx,
+} from "@/lib/export-tabular";
 import { formatRiyadhDate, formatSAR } from "@/lib/format";
+import { tExport } from "@/lib/i18n";
 import type {
   CustodyHolderBalanceRow,
   CustodyLedgerRow,
@@ -755,8 +766,48 @@ export function CustodiesClient({
 
       {/* Holders Balance Table */}
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-        <div className="border-b border-border px-4 py-3 text-sm font-bold">
-          أرصدة مشرفي العُهَد
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <span className="text-sm font-bold">أرصدة مشرفي العُهَد</span>
+          <ExportButtons
+            size="xs"
+            disabled={holders.length === 0 && ledger.length === 0}
+            xlsxLabel={tExport("btn_excel_all", "ar")}
+            csvLabel={tExport("btn_csv_holders", "ar")}
+            onExportXlsx={() => {
+              const holderCols = getCustodyHolderExportColumns("ar");
+              const ledgerCols = getCustodyLedgerExportColumns(
+                "ar",
+                (hid) => holdersMap.get(hid)?.full_name ?? "—",
+                (t) => TX_TYPE_LABELS_AR[t]
+              );
+              downloadXlsx({
+                report: "Custodies",
+                scope: "All",
+                locale: "ar",
+                sheets: [
+                  asWorkbookSheet({
+                    name: tExport("sheet_custody_holders", "ar"),
+                    columns: holderCols,
+                    rows: holders,
+                  }),
+                  asWorkbookSheet({
+                    name: tExport("sheet_custody_ledger", "ar"),
+                    columns: ledgerCols,
+                    rows: ledger,
+                  }),
+                ],
+              });
+            }}
+            onExportCsv={() => {
+              downloadCsv({
+                report: "Custody_Balances",
+                scope: "All",
+                locale: "ar",
+                columns: getCustodyHolderExportColumns("ar"),
+                rows: holders,
+              });
+            }}
+          />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[780px] border-collapse text-right text-sm">
@@ -831,8 +882,45 @@ export function CustodiesClient({
 
       {/* Ledger Table */}
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-        <div className="border-b border-border px-4 py-3 text-sm font-bold">
-          دفتر حركات العُهَد (Append-Only)
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <span className="text-sm font-bold">دفتر حركات العُهَد (Append-Only)</span>
+          <ExportButtons
+            size="xs"
+            disabled={ledger.length === 0}
+            csvLabel={tExport("btn_csv_ledger", "ar")}
+            onExportXlsx={() => {
+              const ledgerCols = getCustodyLedgerExportColumns(
+                "ar",
+                (hid) => holdersMap.get(hid)?.full_name ?? "—",
+                (t) => TX_TYPE_LABELS_AR[t]
+              );
+              downloadXlsx({
+                report: "Custody_Ledger",
+                scope: "All",
+                locale: "ar",
+                sheets: [
+                  asWorkbookSheet({
+                    name: tExport("sheet_custody_ledger", "ar"),
+                    columns: ledgerCols,
+                    rows: ledger,
+                  }),
+                ],
+              });
+            }}
+            onExportCsv={() => {
+              downloadCsv({
+                report: "Custody_Ledger",
+                scope: "All",
+                locale: "ar",
+                columns: getCustodyLedgerExportColumns(
+                  "ar",
+                  (hid) => holdersMap.get(hid)?.full_name ?? "—",
+                  (t) => TX_TYPE_LABELS_AR[t]
+                ),
+                rows: ledger,
+              });
+            }}
+          />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-right text-sm">

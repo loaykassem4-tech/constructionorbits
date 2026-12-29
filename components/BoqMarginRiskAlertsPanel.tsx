@@ -3,7 +3,16 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { BoqCostBreakdownModal } from "@/components/BoqCostBreakdownModal";
+import { ExportButtons } from "@/components/ExportButtons";
+import { getBoqMarginExportColumns } from "@/lib/export-schemas";
+import {
+  asWorkbookSheet,
+  downloadCsv,
+  downloadXlsx,
+} from "@/lib/export-tabular";
 import { formatPercent, formatSAR } from "@/lib/format";
+import { tExport } from "@/lib/i18n";
+import type { UserRole } from "@/lib/permissions";
 import type {
   BoqCostBreakdownWithMaterials,
   BoqMarginRiskAlert,
@@ -31,6 +40,8 @@ function hasAnyRisk(a: BoqMarginRiskAlert): boolean {
 
 export function BoqMarginRiskAlertsPanel({
   projectId,
+  projectCode,
+  userRole,
   alerts,
   breakdowns,
   catalogItems,
@@ -38,6 +49,8 @@ export function BoqMarginRiskAlertsPanel({
   canWriteCosting,
 }: {
   projectId: string;
+  projectCode: string;
+  userRole: UserRole;
   alerts: BoqMarginRiskAlert[];
   breakdowns: Record<string, BoqCostBreakdownWithMaterials>;
   catalogItems: MaterialPriceCatalogItem[];
@@ -121,12 +134,42 @@ export function BoqMarginRiskAlertsPanel({
             </p>
           </div>
         </div>
-        {hasFinancialHistory ? (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            <span>يتطلب سبب عند تعديل الميزانية</span>
-          </span>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportButtons
+            disabled={filtered.length === 0}
+            onExportXlsx={() => {
+              const columns = getBoqMarginExportColumns(userRole, "ar");
+              downloadXlsx({
+                report: "BOQ_Margin",
+                scope: projectCode || projectId.slice(0, 8),
+                locale: "ar",
+                sheets: [
+                  asWorkbookSheet({
+                    name: tExport("sheet_boq_margin", "ar"),
+                    columns,
+                    rows: filtered,
+                  }),
+                ],
+              });
+            }}
+            onExportCsv={() => {
+              const columns = getBoqMarginExportColumns(userRole, "ar");
+              downloadCsv({
+                report: "BOQ_Margin",
+                scope: projectCode || projectId.slice(0, 8),
+                locale: "ar",
+                columns,
+                rows: filtered,
+              });
+            }}
+          />
+          {hasFinancialHistory ? (
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span>يتطلب سبب عند تعديل الميزانية</span>
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {/* Filter Chips */}
