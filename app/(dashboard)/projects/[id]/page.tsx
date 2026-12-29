@@ -20,6 +20,7 @@ import { BoqMarginRiskAlertsPanel } from "@/components/BoqMarginRiskAlertsPanel"
 import { CreateProjectModal } from "@/components/CreateProjectModal";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
+import { ExecutiveBriefButton } from "@/components/ExecutiveBriefButton";
 import { EvmIndexBadge, ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
 import {
@@ -43,6 +44,7 @@ import {
   NOT_BUDGETED_SHORT_AR,
 } from "@/lib/format";
 import { hasPermission } from "@/lib/permissions";
+import { getProjectP6Schedule } from "@/lib/p6-data";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +64,8 @@ export default async function ProjectDetailPage({
   const canReadCosting = hasPermission(user.role, "costing:read");
   const canWriteCosting = hasPermission(user.role, "costing:write");
   const canCreateProject = hasPermission(user.role, "projects:create");
+  const canIncludeCashflow =
+    user.role === "admin" || user.role === "pm" || user.role === "finance";
 
   const [
     result,
@@ -70,6 +74,7 @@ export default async function ProjectDetailPage({
     costingHistoryRes,
     catalogRes,
     clientOptionsRes,
+    p6Res,
   ] = await Promise.all([
     getProjectControlDetail(user, id),
     canReadCosting
@@ -85,6 +90,7 @@ export default async function ProjectDetailPage({
       ? getMaterialPriceCatalog(user, { activeOnly: true })
       : Promise.resolve({ items: [] }),
     canCreateProject ? getClientOptions(user) : Promise.resolve({ clients: [] }),
+    getProjectP6Schedule(user, id),
   ]);
 
   if (result.notFound) {
@@ -205,13 +211,53 @@ export default async function ProjectDetailPage({
           <ArrowRight className="h-4 w-4" />
           <span>العودة إلى المشاريع والرقابة</span>
         </Link>
-        <Link
-          href={`/print/profitability/${project.id}`}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-muted print:hidden"
-        >
-          <Printer className="h-3.5 w-3.5" />
-          <span>تقرير الربحية والمخاطر (A4)</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExecutiveBriefButton
+            input={{
+              projectName: project.name,
+              projectCode: project.project_code,
+              isParentRollup: isParentWithChildren,
+              dataDate: p6Res.activeBatch?.data_date ?? null,
+              contractValue: project.total_contract_value,
+              actualCostAc: project.total_ac,
+              cpi: project.cpi,
+              spi: project.spi,
+              unbudgetedBoqCount: marginAlertsRes.alerts.filter(
+                (a) => a.is_unbudgeted
+              ).length,
+              hasActiveXer: Boolean(p6Res.activeBatch),
+              criticalActivities: p6Res.activities
+                .filter((a) => a.is_critical)
+                .map((a) => ({
+                  task_code: a.task_code,
+                  task_name: a.task_name,
+                  total_float_hr_cnt: a.total_float_hr_cnt,
+                  total_float_work_days: a.total_float_work_days,
+                  planned_start: a.target_start_date ?? a.early_start_date,
+                })),
+              whatIfSlot: {
+                stressedProfitSar: null,
+                stressedMarginPct: null,
+                materialDeltaPct: 10,
+                productivityDeltaPct: -20,
+              },
+              includeCashflow: canIncludeCashflow,
+              cashflowSlot: canIncludeCashflow
+                ? {
+                    peakDeficitSar: null,
+                    peakDeficitMonth: null,
+                  }
+                : null,
+            }}
+          />
+          <Link
+            href={`/print/profitability/${project.id}`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-muted print:hidden"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>تقرير الربحية والمخاطر (A4)</span>
+          </Link>
+        </div>
         {parentProject ? (
           <Link
             href={`/projects/${parentProject.id}`}
