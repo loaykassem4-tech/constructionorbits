@@ -6,6 +6,7 @@ import {
   Banknote,
   Calendar,
   CalendarClock,
+  CheckSquare,
   FileDiff,
   FileSpreadsheet,
   FolderTree,
@@ -308,6 +309,13 @@ export default async function ProjectDetailPage({
             >
               <CalendarClock className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               <span>الأنشطة</span>
+            </Link>
+            <Link
+              href={`/projects/${project.id}/tasks`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
+            >
+              <CheckSquare className="h-4 w-4 text-primary dark:text-accent" />
+              <span>المهام</span>
             </Link>
             <Link
               href={`/projects/${project.id}/procurement`}

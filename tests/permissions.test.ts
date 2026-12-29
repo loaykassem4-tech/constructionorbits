@@ -248,6 +248,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "/materials",
       "/quotes",
       "/daily-logs",
+      "/team",
       "/assistant",
       "/users",
     ]);
@@ -260,6 +261,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "/materials",
       "/quotes",
       "/daily-logs",
+      "/team",
       "/assistant",
     ]);
 
@@ -269,6 +271,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "/materials",
       "/quotes",
       "/daily-logs",
+      "/team",
       "/assistant",
     ]);
 
@@ -280,6 +283,7 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "/materials",
       "/quotes",
       "/daily-logs",
+      "/team",
       "/assistant",
     ]);
 
@@ -289,11 +293,13 @@ describe("RBAC Permission Matrix (lib/permissions.ts)", () => {
       "/materials",
       "/quotes",
       "/daily-logs",
+      "/team",
     ]);
 
     expect(getPermittedNavItems("site_engineer").map((i) => i.href)).toEqual([
       "/",
       "/daily-logs",
+      "/team",
     ]);
   });
 

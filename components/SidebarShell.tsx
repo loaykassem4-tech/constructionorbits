@@ -16,6 +16,7 @@ import {
   Menu,
   Package,
   Users,
+  UsersRound,
   Wallet,
   X,
   type LucideIcon,
@@ -39,6 +40,7 @@ const NAV_ICONS: Record<NavItemDefinition["href"], LucideIcon> = {
   "/materials": Package,
   "/quotes": FileSpreadsheet,
   "/daily-logs": ClipboardList,
+  "/team": UsersRound,
   "/assistant": Bot,
   "/users": Users,
 };

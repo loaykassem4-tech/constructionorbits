@@ -414,3 +414,80 @@ export function tPrint(
 ): string {
   return PRINT_MESSAGES[key][locale];
 }
+
+export const TEAM_MESSAGES = {
+  page_title: { ar: "الفريق والمهام", en: "Team & Tasks" },
+  page_subtitle: {
+    ar: "إدارة المهام، مصفوفة الصلاحيات، الهيكل الإداري، وتعيينات المشاريع التنظيمية.",
+    en: "Task coordination, role governance matrix, reporting lines, and organizational project assignments.",
+  },
+  tab_tasks: { ar: "لوحة المهام", en: "Task Board" },
+  tab_governance: { ar: "حوكمة الصلاحيات والفريق", en: "Role Governance & Org" },
+  migration_pending_title: {
+    ar: "ترحيل قاعدة البيانات (Phase 6A) غير مطبّق بعد",
+    en: "Database migration (Phase 6A) is not applied yet",
+  },
+  migration_pending_desc: {
+    ar: "تم تجهيز ملف الترحيل 20261229000012_team_tasks_and_kpis.sql. يرجى تطبيقه على بيئة الاختبار لتفعيل لوحة المهام والهيكل الإداري.",
+    en: "Migration 20261229000012_team_tasks_and_kpis.sql is ready. Apply it to your test database to enable tasks and org structure.",
+  },
+  lang_toggle: { ar: "EN", en: "AR" },
+  read_only_badge: { ar: "قراءة فقط", en: "Read-only" },
+  admin_editable_badge: { ar: "صلاحية تعديل المدير", en: "Admin editable" },
+  matrix_title: {
+    ar: "مصفوفة الصلاحيات الفعلية",
+    en: "Live RBAC Permission Matrix",
+  },
+  matrix_subtitle: {
+    ar: "مُولّدة تلقائياً من تعريفات lib/permissions.ts المُطبّقة فعلياً في النظام.",
+    en: "Dynamically generated from lib/permissions.ts enforced across the app.",
+  },
+  org_title: {
+    ar: "إدارة الأدوار والهيكل الإداري",
+    en: "Role & Reporting Line Management",
+  },
+  assignments_title: {
+    ar: "تعيينات المشاريع التنظيمية",
+    en: "Organizational Project Assignments",
+  },
+  assignments_note: {
+    ar: "تنظيمية فقط — لا تغيّر سياسات RLS الحالية.",
+    en: "Organizational only — does not alter existing RLS policies.",
+  },
+  new_task: { ar: "مهمة جديدة", en: "New Task" },
+  no_tasks_title: { ar: "لا توجد مهام مطابقة", en: "No matching tasks" },
+  no_tasks_desc: {
+    ar: "ستظهر هنا المهام المسندة إليك أو التي أنشأتها ضمن نطاق صلاحياتك.",
+    en: "Tasks assigned to or created by you will appear here.",
+  },
+  filter_all: { ar: "الكل", en: "All" },
+  filter_assignee: { ar: "المسؤول", en: "Assignee" },
+  filter_project: { ar: "المشروع", en: "Project" },
+  filter_status: { ar: "الحالة", en: "Status" },
+  filter_priority: { ar: "الأولوية", en: "Priority" },
+  filter_overdue_only: { ar: "المتأخرة فقط", en: "Overdue only" },
+  overdue_badge: { ar: "متأخرة", en: "Overdue" },
+  p6_missing_warning: {
+    ar: "تحذير: نشاط P6 غير موجود في الإصدار النشط",
+    en: "Warning: P6 activity missing from active revision",
+  },
+  blocked_reason_label: { ar: "سبب التعليق", en: "Blocked reason" },
+  save: { ar: "حفظ", en: "Save" },
+  cancel: { ar: "إلغاء", en: "Cancel" },
+  remove: { ar: "إزالة", en: "Remove" },
+  reopen: { ar: "إعادة فتح", en: "Reopen" },
+  edit: { ar: "تعديل", en: "Edit" },
+  create: { ar: "إنشاء", en: "Create" },
+  no_project: { ar: "بدون مشروع", en: "No project" },
+  project_tasks_tab: { ar: "المهام", en: "Tasks" },
+  back_to_project: { ar: "العودة إلى المشروع", en: "Back to project" },
+} as const;
+
+export type TeamMessageKey = keyof typeof TEAM_MESSAGES;
+
+export function tTeam(
+  key: TeamMessageKey,
+  locale: Locale = DEFAULT_LOCALE
+): string {
+  return TEAM_MESSAGES[key][locale];
+}

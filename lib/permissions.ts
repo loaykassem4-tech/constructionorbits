@@ -389,6 +389,7 @@ export interface NavItemDefinition {
     | "/materials"
     | "/quotes"
     | "/daily-logs"
+    | "/team"
     | "/assistant"
     | "/users";
   label: string;
@@ -430,6 +431,11 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     href: "/daily-logs",
     label: "يوميات الموقع",
     requiredPermission: "daily_logs:read",
+  },
+  {
+    href: "/team",
+    label: "الفريق والمهام",
+    requiredPermission: "overview:view",
   },
   {
     href: "/assistant",
