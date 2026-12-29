@@ -1241,7 +1241,7 @@ BEGIN
   END IF;
 
   IF v_vat_no IS NULL AND v_vat_pct <> 0 THEN
-    RAISE EXCEPTION 'VAT_REQUIRES_REGISTRATION: لا يمكن تطبيق ضريبة 15% لمقاول غير مسجل ضريبياً' USING ERRCODE = '23514';
+    RAISE EXCEPTION 'VAT_REQUIRES_REGISTRATION: لا يمكن تطبيق ضريبة 15%% لمقاول غير مسجل ضريبياً' USING ERRCODE = '23514';
   END IF;
 
   IF p_lines IS NULL OR jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines) = 0 THEN
