@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -52,6 +52,7 @@ export function PurchaseOrderDetailClient({
   const { locale } = useLanguage();
   const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
+  const submittingRef = useRef(false);
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -65,15 +66,34 @@ export function PurchaseOrderDetailClient({
     po.status === "pending_approval" &&
     (!isCreator || userRole === "admin");
 
-  const runAction = (fn: () => Promise<{ ok: boolean; message: string }>) => {
+  const runAction = (
+    fn: () => Promise<{ ok: boolean; message: string; code?: "STALE_STATE" }>
+  ) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setNotice(null);
     startTransition(async () => {
-      const res = await fn();
-      setNotice({ tone: res.ok ? "success" : "error", message: res.message });
-      if (res.ok) {
-        setActionModal(null);
-        setReason("");
-        router.refresh();
+      try {
+        const res = await fn();
+        if (!res.ok && res.code === "STALE_STATE") {
+          setActionModal(null);
+          setNotice({
+            tone: "error",
+            message: isEn
+              ? "This purchase order was updated elsewhere. Reloaded with the latest state — please review before retrying."
+              : "تغيرت حالة أمر الشراء من مستخدم أو نافذة أخرى؛ تم تحديث الصفحة بأحدث البيانات. يرجى المراجعة قبل المحاولة مجدداً.",
+          });
+          router.refresh();
+          return;
+        }
+        setNotice({ tone: res.ok ? "success" : "error", message: res.message });
+        if (res.ok) {
+          setActionModal(null);
+          setReason("");
+          router.refresh();
+        }
+      } finally {
+        submittingRef.current = false;
       }
     });
   };
@@ -304,8 +324,9 @@ export function PurchaseOrderDetailClient({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={isPending}
                 onClick={() => setActionModal(null)}
-                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-foreground"
+                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-foreground disabled:opacity-60"
               >
                 {isEn ? "Cancel" : "تراجع"}
               </button>

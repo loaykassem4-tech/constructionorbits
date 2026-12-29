@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireActionPermission } from "@/lib/auth";
 import { isValidUuid } from "@/lib/format";
+import { isStaleStateRpcError } from "@/lib/procurement-3way";
 import { mapRpcErrorToArabic } from "@/lib/rpc-errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -17,6 +18,7 @@ export interface GrnLineInput {
 export interface GrnActionResult {
   ok: boolean;
   message: string;
+  code?: "STALE_STATE";
   id?: string;
 }
 
@@ -52,7 +54,13 @@ export async function createGrnAction(input: {
       p_notes: input.notes?.trim() || null,
     });
 
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     const row = data as { id?: string } | null;
     revalidatePath("/procurement/grns");
@@ -82,7 +90,13 @@ export async function confirmGrnAction(input: {
       p_grn_id: input.grnId,
       p_expected_status: input.expectedStatus,
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/grns");
     revalidatePath(`/procurement/grns/${input.grnId}`);
@@ -114,7 +128,13 @@ export async function cancelGrnAction(input: {
       p_expected_status: input.expectedStatus,
       p_reason: input.reason.trim(),
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/grns");
     revalidatePath(`/procurement/grns/${input.grnId}`);

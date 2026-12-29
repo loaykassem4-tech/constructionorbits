@@ -658,6 +658,8 @@ export interface ActualCostRow {
   created_by: string | null;
   approved_by: string | null;
   created_at: string | null;
+  source_supplier_invoice_id?: string | null;
+  is_reversal?: boolean;
 }
 
 export interface CreateChangeOrderInput {

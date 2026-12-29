@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -69,6 +69,7 @@ export function SupplierInvoiceDetailClient({
   const { locale } = useLanguage();
   const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
+  const submittingRef = useRef(false);
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -102,39 +103,74 @@ export function SupplierInvoiceDetailClient({
     invoice.match_status === "variance_blocked" &&
     (!invoice.has_qty_variance || userRole === "admin");
 
+  const staleMessage = isEn
+    ? "This invoice was updated elsewhere. Reloaded with the latest state — please review before retrying."
+    : "تغيرت حالة فاتورة المورد من مستخدم أو نافذة أخرى؛ تم تحديث الصفحة بأحدث البيانات. يرجى المراجعة قبل المحاولة مجدداً.";
+
   const handleApprove = (ackReason?: string) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setNotice(null);
     startTransition(async () => {
-      const res = await approveSupplierInvoiceAction({
-        invoiceId: invoice.id,
-        expectedStatus: invoice.status,
-        duplicateAckReason: ackReason ?? null,
-      });
-      if (!res.ok && res.code === "MANUAL_DUPLICATE_SUSPECTED") {
-        setDupAckWarning(res.message);
-        setDupAckOpen(true);
-        return;
-      }
-      setNotice({ tone: res.ok ? "success" : "error", message: res.message });
-      if (res.ok) {
-        setDupAckOpen(false);
-        setDupAckReason("");
-        router.refresh();
+      try {
+        const res = await approveSupplierInvoiceAction({
+          invoiceId: invoice.id,
+          expectedStatus: invoice.status,
+          duplicateAckReason: ackReason ?? null,
+        });
+        if (!res.ok && res.code === "STALE_STATE") {
+          setDupAckOpen(false);
+          setNotice({ tone: "error", message: staleMessage });
+          router.refresh();
+          return;
+        }
+        if (!res.ok && res.code === "MANUAL_DUPLICATE_SUSPECTED") {
+          setDupAckWarning(res.message);
+          setDupAckOpen(true);
+          return;
+        }
+        setNotice({ tone: res.ok ? "success" : "error", message: res.message });
+        if (res.ok) {
+          setDupAckOpen(false);
+          setDupAckReason("");
+          router.refresh();
+        }
+      } finally {
+        submittingRef.current = false;
       }
     });
   };
 
   const runAction = (
-    fn: () => Promise<{ ok: boolean; message: string }>,
+    fn: () => Promise<{
+      ok: boolean;
+      message: string;
+      code?: "MANUAL_DUPLICATE_SUSPECTED" | "STALE_STATE";
+    }>,
     onSuccess?: () => void
   ) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setNotice(null);
     startTransition(async () => {
-      const res = await fn();
-      setNotice({ tone: res.ok ? "success" : "error", message: res.message });
-      if (res.ok) {
-        onSuccess?.();
-        router.refresh();
+      try {
+        const res = await fn();
+        if (!res.ok && res.code === "STALE_STATE") {
+          setOverrideOpen(false);
+          setRejectOpen(false);
+          setPayOpen(false);
+          setVoidOpen(false);
+          setNotice({ tone: "error", message: staleMessage });
+          router.refresh();
+          return;
+        }
+        setNotice({ tone: res.ok ? "success" : "error", message: res.message });
+        if (res.ok) {
+          onSuccess?.();
+          router.refresh();
+        }
+      } finally {
+        submittingRef.current = false;
       }
     });
   };
@@ -435,8 +471,9 @@ export function SupplierInvoiceDetailClient({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={isPending}
                 onClick={() => setOverrideOpen(false)}
-                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold"
+                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
               >
                 {isEn ? "Cancel" : "تراجع"}
               </button>
@@ -493,8 +530,9 @@ export function SupplierInvoiceDetailClient({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={isPending}
                 onClick={() => setDupAckOpen(false)}
-                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold"
+                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
               >
                 {isEn ? "Cancel" : "تراجع"}
               </button>

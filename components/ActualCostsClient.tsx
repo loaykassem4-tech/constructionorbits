@@ -382,7 +382,26 @@ export function ActualCostsClient({
                         {CATEGORY_LABELS.get(cost.category) ?? cost.category}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-foreground">
-                        {cost.description || "—"}
+                        <div className="space-y-1">
+                          <p>{cost.description || "—"}</p>
+                          {cost.source_supplier_invoice_id ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Link
+                                href={`/procurement/invoices/${cost.source_supplier_invoice_id}`}
+                                className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-900 ring-1 ring-inset ring-sky-300 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30"
+                              >
+                                {isEn
+                                  ? "Auto-posted (PO Invoice)"
+                                  : "مرحّل تلقائياً (فاتورة مورد)"}
+                              </Link>
+                              {cost.is_reversal ? (
+                                <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800 ring-1 ring-inset ring-rose-300 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-400/30">
+                                  {isEn ? "Reversal" : "قيد عكسي"}
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
                         {cost.reference_no || "—"}
@@ -391,14 +410,25 @@ export function ActualCostsClient({
                         {formatSAR(cost.amount)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
-                        <button
-                          type="button"
-                          onClick={() => setAttachmentsCost(cost)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
-                        >
-                          <Paperclip className="h-3.5 w-3.5 text-primary dark:text-accent" />
-                          <span>المرفقات</span>
-                        </button>
+                        {cost.source_supplier_invoice_id ? (
+                          <Link
+                            href={`/procurement/invoices/${cost.source_supplier_invoice_id}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-muted dark:text-accent"
+                          >
+                            <span>
+                              {isEn ? "View Invoice" : "عرض الفاتورة"}
+                            </span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setAttachmentsCost(cost)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                          >
+                            <Paperclip className="h-3.5 w-3.5 text-primary dark:text-accent" />
+                            <span>{isEn ? "Attachments" : "المرفقات"}</span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

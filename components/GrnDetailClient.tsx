@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -59,6 +59,7 @@ export function GrnDetailClient({
   const { locale } = useLanguage();
   const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
+  const submittingRef = useRef(false);
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -70,15 +71,34 @@ export function GrnDetailClient({
     (grn.status === "draft" && canWrite && userRole !== "site_engineer") ||
     (grn.status === "confirmed" && canCancelConfirmed);
 
-  const runAction = (fn: () => Promise<{ ok: boolean; message: string }>) => {
+  const runAction = (
+    fn: () => Promise<{ ok: boolean; message: string; code?: "STALE_STATE" }>
+  ) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setNotice(null);
     startTransition(async () => {
-      const res = await fn();
-      setNotice({ tone: res.ok ? "success" : "error", message: res.message });
-      if (res.ok) {
-        setCancelOpen(false);
-        setCancelReason("");
-        router.refresh();
+      try {
+        const res = await fn();
+        if (!res.ok && res.code === "STALE_STATE") {
+          setCancelOpen(false);
+          setNotice({
+            tone: "error",
+            message: isEn
+              ? "This GRN was updated elsewhere. Reloaded with the latest state — please review before retrying."
+              : "تغيرت حالة إذن الاستلام من مستخدم أو نافذة أخرى؛ تم تحديث الصفحة بأحدث البيانات. يرجى المراجعة قبل المحاولة مجدداً.",
+          });
+          router.refresh();
+          return;
+        }
+        setNotice({ tone: res.ok ? "success" : "error", message: res.message });
+        if (res.ok) {
+          setCancelOpen(false);
+          setCancelReason("");
+          router.refresh();
+        }
+      } finally {
+        submittingRef.current = false;
       }
     });
   };
@@ -250,8 +270,9 @@ export function GrnDetailClient({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={isPending}
                 onClick={() => setCancelOpen(false)}
-                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-foreground"
+                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-foreground disabled:opacity-60"
               >
                 {isEn ? "Back" : "تراجع"}
               </button>

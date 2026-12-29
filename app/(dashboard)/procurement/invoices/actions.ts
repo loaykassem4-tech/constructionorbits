@@ -5,6 +5,7 @@ import { requireActionPermission } from "@/lib/auth";
 import { isValidUuid } from "@/lib/format";
 import {
   isManualDuplicateRpcError,
+  isStaleStateRpcError,
   type ProcurementVatMode,
 } from "@/lib/procurement-3way";
 import { mapRpcErrorToArabic } from "@/lib/rpc-errors";
@@ -19,7 +20,7 @@ export interface SupplierInvoiceLineInput {
 export interface SupplierInvoiceActionResult {
   ok: boolean;
   message: string;
-  code?: "MANUAL_DUPLICATE_SUSPECTED";
+  code?: "MANUAL_DUPLICATE_SUSPECTED" | "STALE_STATE";
   id?: string;
 }
 
@@ -57,7 +58,13 @@ export async function createSupplierInvoiceAction(input: {
       p_lines: input.lines,
     });
 
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     const row = data as { id?: string } | null;
     revalidatePath("/procurement/invoices");
@@ -87,7 +94,13 @@ export async function submitSupplierInvoiceAction(input: {
       p_invoice_id: input.invoiceId,
       p_expected_status: input.expectedStatus,
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/invoices");
     revalidatePath(`/procurement/invoices/${input.invoiceId}`);
@@ -118,7 +131,13 @@ export async function overrideSupplierInvoiceVarianceAction(input: {
       p_expected_status: input.expectedStatus,
       p_reason: input.reason.trim(),
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/invoices");
     revalidatePath(`/procurement/invoices/${input.invoiceId}`);
@@ -154,7 +173,11 @@ export async function approveSupplierInvoiceAction(input: {
           message: mapRpcErrorToArabic(error),
         };
       }
-      return { ok: false, message: mapRpcErrorToArabic(error) };
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
     }
 
     revalidatePath("/procurement/invoices");
@@ -190,7 +213,13 @@ export async function rejectSupplierInvoiceAction(input: {
       p_expected_status: input.expectedStatus,
       p_reason: input.reason.trim(),
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/invoices");
     revalidatePath(`/procurement/invoices/${input.invoiceId}`);
@@ -221,7 +250,13 @@ export async function markSupplierInvoicePaidAction(input: {
       p_expected_status: input.expectedStatus,
       p_payment_ref: input.paymentRef.trim(),
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/invoices");
     revalidatePath(`/procurement/invoices/${input.invoiceId}`);
@@ -252,7 +287,13 @@ export async function voidSupplierInvoiceAction(input: {
       p_expected_status: input.expectedStatus,
       p_reason: input.reason.trim(),
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/invoices");
     revalidatePath(`/procurement/invoices/${input.invoiceId}`);

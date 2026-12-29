@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { requireActionPermission } from "@/lib/auth";
 import { isValidUuid } from "@/lib/format";
-import type { PoCostCategory, ProcurementVatMode } from "@/lib/procurement-3way";
+import {
+  isStaleStateRpcError,
+  type PoCostCategory,
+  type ProcurementVatMode,
+} from "@/lib/procurement-3way";
 import { mapRpcErrorToArabic } from "@/lib/rpc-errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -19,6 +23,7 @@ export interface PoLineInput {
 export interface PoActionResult {
   ok: boolean;
   message: string;
+  code?: "STALE_STATE";
   id?: string;
 }
 
@@ -86,7 +91,13 @@ export async function submitPurchaseOrderAction(input: {
       p_po_id: input.poId,
       p_expected_status: input.expectedStatus,
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/purchase-orders");
     revalidatePath(`/procurement/purchase-orders/${input.poId}`);
@@ -110,7 +121,13 @@ export async function approvePurchaseOrderAction(input: {
       p_po_id: input.poId,
       p_expected_status: input.expectedStatus,
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/purchase-orders");
     revalidatePath(`/procurement/purchase-orders/${input.poId}`);
@@ -140,7 +157,13 @@ export async function closeOrCancelPurchaseOrderAction(input: {
       p_action: input.action,
       p_reason: input.reason.trim(),
     });
-    if (error) return { ok: false, message: mapRpcErrorToArabic(error) };
+    if (error) {
+      return {
+        ok: false,
+        code: isStaleStateRpcError(error) ? "STALE_STATE" : undefined,
+        message: mapRpcErrorToArabic(error),
+      };
+    }
 
     revalidatePath("/procurement/purchase-orders");
     revalidatePath(`/procurement/purchase-orders/${input.poId}`);

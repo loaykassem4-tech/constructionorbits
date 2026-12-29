@@ -239,6 +239,17 @@ export function isManualDuplicateRpcError(rawMessage: string | null | undefined)
   return rawMessage.includes("MANUAL_DUPLICATE_SUSPECTED");
 }
 
+export function isStaleStateRpcError(
+  error: { message?: string | null; code?: string | null } | string | null | undefined
+): boolean {
+  if (!error) return false;
+  if (typeof error === "string") return error.includes("STALE_STATE");
+  return (
+    error.code === "40001" ||
+    Boolean(error.message && error.message.includes("STALE_STATE"))
+  );
+}
+
 export function getVatModeLabel(mode: ProcurementVatMode, locale: Locale): string {
   const isEn = locale === "en";
   switch (mode) {
