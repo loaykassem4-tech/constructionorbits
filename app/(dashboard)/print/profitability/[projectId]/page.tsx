@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { PrintReportShell } from "@/components/PrintReportShell";
 import { requirePermission } from "@/lib/auth";
-import { getProjectControlDetail } from "@/lib/data";
+import { getBoqMarginRiskAlerts, getProjectControlDetail } from "@/lib/data";
 import { tPrint } from "@/lib/i18n";
+import { loadProjectOrBundle } from "@/lib/or-data";
 import { getProjectP6Schedule } from "@/lib/p6-data";
 import {
   formatPrintDate,
@@ -35,9 +36,10 @@ export default async function ProfitabilityPrintPage({
   const canViewCashflow =
     user.role === "admin" || user.role === "pm" || user.role === "finance";
 
-  const [detailRes, p6Res] = await Promise.all([
+  const [detailRes, p6Res, marginAlertsRes] = await Promise.all([
     getProjectControlDetail(user, projectId),
     getProjectP6Schedule(user, projectId),
+    getBoqMarginRiskAlerts(user, projectId),
   ]);
 
   if (detailRes.notFound || !detailRes.project) {
@@ -46,6 +48,13 @@ export default async function ProfitabilityPrintPage({
 
   const { project, subprojects } = detailRes;
   const isParentRollup = !project.is_subproject && subprojects.length > 0;
+
+  const orBundle = await loadProjectOrBundle({
+    user,
+    project,
+    subprojectIds: subprojects.map((s) => s.id),
+    marginAlerts: marginAlertsRes.alerts,
+  });
 
   // Approved Variation Orders sum (read-only)
   const supabase = await createSupabaseServerClient();
@@ -59,21 +68,10 @@ export default async function ProfitabilityPrintPage({
 
   const eac = project.eac ?? safeEacDisplay(project.total_budget_bac, project.cpi);
 
-  // Clean typed slots awaiting future Optimization Engine (`lib/or-engine.ts`)
-  const whatIfSlot: WhatIfStressTestSlot = {
-    scenarioLabel: "+10% مواد / -20% إنتاجية",
-    stressedProfitSar: null,
-    stressedMarginPct: null,
-    materialDeltaPct: 10,
-    productivityDeltaPct: -20,
-  };
+  const whatIfSlot: WhatIfStressTestSlot = orBundle.whatIfSlot10_20;
 
   const cashflowSlot: CashflowDeficitSlot | null = canViewCashflow
-    ? {
-        peakDeficitSar: null,
-        peakDeficitMonth: null,
-        basisLabel: "إجمالي شامل الضريبة (Gross)",
-      }
+    ? orBundle.cashflowSlot60d
     : null;
 
   // Top critical activities when .xer active

@@ -21,6 +21,7 @@ import { CreateProjectModal } from "@/components/CreateProjectModal";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { ExecutiveBriefButton } from "@/components/ExecutiveBriefButton";
+import { ProjectOptimizationPanel } from "@/components/ProjectOptimizationPanel";
 import { EvmIndexBadge, ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission } from "@/lib/auth";
 import {
@@ -43,6 +44,7 @@ import {
   NOT_BUDGETED_LABEL_AR,
   NOT_BUDGETED_SHORT_AR,
 } from "@/lib/format";
+import { loadProjectOrBundle } from "@/lib/or-data";
 import { hasPermission } from "@/lib/permissions";
 import { getProjectP6Schedule } from "@/lib/p6-data";
 
@@ -121,6 +123,13 @@ export default async function ProjectDetailPage({
   const canImportBoq = hasPermission(user.role, "boq:import");
   const isBudgeted = hasEstablishedBudget(project.total_budget_bac);
   const isParentWithChildren = !project.is_subproject && subprojects.length > 0;
+
+  const orBundle = await loadProjectOrBundle({
+    user,
+    project,
+    subprojectIds: subprojects.map((s) => s.id),
+    marginAlerts: marginAlertsRes.alerts,
+  });
 
   const breakdownsRes =
     canReadCosting && boqItems.length > 0
@@ -235,18 +244,10 @@ export default async function ProjectDetailPage({
                   total_float_work_days: a.total_float_work_days,
                   planned_start: a.target_start_date ?? a.early_start_date,
                 })),
-              whatIfSlot: {
-                stressedProfitSar: null,
-                stressedMarginPct: null,
-                materialDeltaPct: 10,
-                productivityDeltaPct: -20,
-              },
+              whatIfSlot: orBundle.whatIfSlot10_20,
               includeCashflow: canIncludeCashflow,
               cashflowSlot: canIncludeCashflow
-                ? {
-                    peakDeficitSar: null,
-                    peakDeficitMonth: null,
-                  }
+                ? orBundle.cashflowSlot60d
                 : null,
             }}
           />
@@ -575,6 +576,14 @@ export default async function ProjectDetailPage({
             </div>
           ) : null}
         </section>
+      ) : null}
+
+      {canReadCosting ? (
+        <ProjectOptimizationPanel
+          whatIfInput={orBundle.whatIfInput}
+          scheduleRisk={orBundle.scheduleRisk}
+          cashflowInputs={orBundle.cashflowInputs}
+        />
       ) : null}
 
       {canReadCosting ? (
