@@ -1,4 +1,5 @@
 import { AlertTriangle } from "lucide-react";
+import { AccountsWorkbookImporter } from "@/components/AccountsWorkbookImporter";
 import { CustodiesClient } from "@/components/CustodiesClient";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { requirePermission } from "@/lib/auth";
@@ -45,13 +46,21 @@ export default async function CustodiesPage() {
       ) : data.error ? (
         <ErrorBanner message={data.error} />
       ) : (
-        <CustodiesClient
-          holders={data.holders}
-          ledger={data.ledger}
-          approvedSheets={data.approvedSheets}
-          projects={data.projects}
-          canWrite={canWrite}
-        />
+        <>
+          {canWrite ? (
+            <AccountsWorkbookImporter
+              projects={data.projects}
+              existingHolders={data.holders}
+            />
+          ) : null}
+          <CustodiesClient
+            holders={data.holders}
+            ledger={data.ledger}
+            approvedSheets={data.approvedSheets}
+            projects={data.projects}
+            canWrite={canWrite}
+          />
+        </>
       )}
     </div>
   );

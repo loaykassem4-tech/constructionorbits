@@ -1,4 +1,5 @@
 import { AlertTriangle } from "lucide-react";
+import { AccountsWorkbookImporter } from "@/components/AccountsWorkbookImporter";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { WorkforceClient } from "@/components/WorkforceClient";
 import { requirePermission } from "@/lib/auth";
@@ -46,13 +47,21 @@ export default async function WorkforcePage() {
       ) : data.error ? (
         <ErrorBanner message={data.error} />
       ) : (
-        <WorkforceClient
-          workers={data.workers}
-          sheets={data.sheets}
-          unallocatedCosts={data.unallocatedCosts}
-          projects={data.projects}
-          canWrite={canWrite}
-        />
+        <>
+          {canWrite ? (
+            <AccountsWorkbookImporter
+              projects={data.projects}
+              existingWorkers={data.workers}
+            />
+          ) : null}
+          <WorkforceClient
+            workers={data.workers}
+            sheets={data.sheets}
+            unallocatedCosts={data.unallocatedCosts}
+            projects={data.projects}
+            canWrite={canWrite}
+          />
+        </>
       )}
     </div>
   );
