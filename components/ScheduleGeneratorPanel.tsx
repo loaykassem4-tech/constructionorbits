@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -8,14 +9,22 @@ import {
   ArrowUp,
   CalendarClock,
   CheckCircle2,
+  Download,
+  FileSpreadsheet,
   GitBranch,
   Lock,
   Plus,
+  Printer,
   RotateCcw,
   Save,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { serializeGeneratedScheduleXlsxBytes } from "@/lib/schedule-excel-export";
+import {
+  exportGeneratedScheduleToXer,
+  type XerExportEncoding,
+} from "@/lib/xer-exporter";
 import {
   activateGeneratedScheduleDraftAction,
   saveGeneratedScheduleDraftAction,
@@ -61,6 +70,20 @@ function getStorageKey(userId: string, projectId: string, boqVersion: number): s
 
 function getLatestKeyPrefix(userId: string, projectId: string): string {
   return `coc:sched-gen:${userId}:${projectId}:v`;
+}
+
+function triggerBytesDownload(bytes: Uint8Array, filename: string, mime: string) {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const blob = new Blob([copy], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function readInitialStoredState(
@@ -186,6 +209,7 @@ export function ScheduleGeneratorPanel({
   const [showDiff, setShowDiff] = useState(false);
   const [saving, setSaving] = useState(false);
   const [activating, setActivating] = useState(false);
+  const [xerEncoding, setXerEncoding] = useState<XerExportEncoding>("windows-1256");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -323,6 +347,49 @@ export function ScheduleGeneratorPanel({
       return true;
     });
   }, [taskActivities, rowFilter]);
+
+  function handleExportXer() {
+    if (!generated || !generated.isExportAllowed || !context.canGenerateAndSave) return;
+    const res = exportGeneratedScheduleToXer({
+      projectShortName: context.projectCode || "COC-PROJ",
+      projectName: context.projectName || "COC Project",
+      dataDate: generated.dataDate,
+      projectStartDate: generated.projectStartDate,
+      exportDate: context.todayIso,
+      dayHrCnt: generated.dayHrCnt,
+      activities: generated.activities,
+      links: generated.links,
+      encoding: xerEncoding,
+      locale,
+    });
+    triggerBytesDownload(
+      res.bytes,
+      `COC_Schedule_${context.projectCode || "Project"}_${generated.dataDate}.xer`,
+      "application/octet-stream"
+    );
+    if (res.warnings.length > 0) {
+      setStatusMsg(
+        isAr
+          ? `تم تصدير XER (${res.encodingUsed}) مع تنبيه أحرف غير مدعومة.`
+          : `Exported .xer (${res.encodingUsed}) with unrepresentable character warning.`
+      );
+    }
+  }
+
+  function handleExportExcel() {
+    if (!generated || !generated.isExportAllowed) return;
+    const bytes = serializeGeneratedScheduleXlsxBytes({
+      result: generated,
+      projectName: context.projectName || "Project",
+      projectCode: context.projectCode || "COC",
+      locale,
+    });
+    triggerBytesDownload(
+      bytes,
+      `COC_ActivityList_${context.projectCode || "Project"}_${generated.dataDate}.xlsx`,
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+  }
 
   function updateOverride(uid: string, patch: Partial<ActivityUserOverride>) {
     setOverridesByBoqUid((prev) => ({
@@ -601,9 +668,18 @@ export function ScheduleGeneratorPanel({
               {saved.status}
             </span>
           </div>
-          <span className="text-xs text-muted-foreground" dir="ltr">
-            BOQ v{saved.boqVersion} · Start: {saved.projectStartDate}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground" dir="ltr">
+              BOQ v{saved.boqVersion} · Start: {saved.projectStartDate}
+            </span>
+            <Link
+              href={`/print/schedule/${context.projectId}?source=generated`}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2 py-1 text-xs font-semibold hover:bg-muted"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>A4</span>
+            </Link>
+          </div>
         </div>
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-xs">
@@ -660,6 +736,48 @@ export function ScheduleGeneratorPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* XER Export (admin, pm, tech_office ONLY; locked if missing duration) */}
+          <div className="inline-flex items-center overflow-hidden rounded-xl border border-border bg-background">
+            <select
+              value={xerEncoding}
+              onChange={(e) => setXerEncoding(e.target.value as XerExportEncoding)}
+              aria-label="XER encoding"
+              className="border-e border-border bg-muted/40 px-2 py-2 text-[11px] font-medium text-foreground"
+            >
+              <option value="windows-1256">Win-1256</option>
+              <option value="utf-8">UTF-8</option>
+            </select>
+            <button
+              type="button"
+              onClick={handleExportXer}
+              disabled={!generated?.isExportAllowed}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>.xer</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={!generated?.isExportAllowed}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-2 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Excel</span>
+          </button>
+
+          {(context.existingDraft || context.existingActive) ? (
+            <Link
+              href={`/print/schedule/${context.projectId}?source=generated`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>A4</span>
+            </Link>
+          ) : null}
+
           {context.existingDraft ? (
             <button
               type="button"

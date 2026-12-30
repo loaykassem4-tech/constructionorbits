@@ -1,0 +1,33 @@
+ERMHDR	20.12	2026-01-03	Project	COC	COC	dbxDatabaseNoName	Project Management	SAR
+%T	CURRTYPE
+%F	curr_id	decimal_digit_cnt	curr_symbol	curr_short_name	curr_type
+%R	1	2	SAR	SAR	Saudi Riyal
+%T	CALENDAR
+%F	clndr_id	clndr_name	day_hr_cnt	clndr_data
+%R	1	Saudi 8h/day	8	(0||CalendarData()(0||DaysOfWeek()(0||1()(0||0(s|08:00|f|16:00)()))(0||2()(0||0(s|08:00|f|16:00)()))(0||3()(0||0(s|08:00|f|16:00)()))(0||4()(0||0(s|08:00|f|16:00)()))(0||5()(0||0(s|08:00|f|16:00)()))(0||6())(0||7()(0||0(s|08:00|f|16:00)())))(0||Exceptions()(0||0(d|46028)())))
+%T	PROJECT
+%F	proj_id	proj_short_name	plan_start_date	plan_end_date	scd_end_date	last_recalc_date
+%R	1001	RUH-01-A-	2026-01-03 08:00	2026-01-10 17:00	2026-01-10 17:00	2026-01-03 08:00
+%T	PROJWBS
+%F	wbs_id	proj_id	parent_wbs_id	proj_node_flag	wbs_short_name	wbs_name
+%R	1	1001		Y	RUH-01-A-	برج الرياض - Phase -1-
+%R	2	1001	1	N	EARTHWORKS	أعمال الحفر والردم
+%R	3	1001	2	N	SUBSTRUCTURE	Substructure
+%R	4	1001	1	N	MEP	الأعمال الكهروميكانيكية (MEP)
+%R	5	1001	4	N	POWER	Power
+%R	6	1001	1	N	FINISHES	أعمال التشطيبات
+%R	7	1001	6	N	PAINT	Paint
+%T	TASK
+%F	task_id	proj_id	wbs_id	clndr_id	task_code	task_name	task_type	status_code	target_start_date	target_end_date	early_start_date	early_end_date	late_start_date	late_end_date	act_start_date	act_end_date	target_drtn_hr_cnt	remain_drtn_hr_cnt	total_float_hr_cnt	free_float_hr_cnt	driving_path_flag	cstr_type	cstr_date	cstr_type2	cstr_date2
+%R	1	1001	2	1	MS_START	Project Start	TT_Mile	TK_NotStart	2026-01-03 08:00	2026-01-03 17:00	2026-01-03 08:00	2026-01-03 17:00	2026-01-02 08:00	2026-01-02 17:00			0	0	0	0	Y				
+%R	2	1001	3	1	A1010	أعمال الحفر والردم	TT_Task	TK_NotStart	2026-01-03 08:00	2026-01-05 17:00	2026-01-03 08:00	2026-01-05 17:00	2026-01-03 08:00	2026-01-05 17:00			24	24	0	0	Y				
+%R	3	1001	5	1	A1020	تمديدات كهربائية	TT_Task	TK_NotStart	2026-01-07 08:00	2026-01-10 17:00	2026-01-07 08:00	2026-01-10 17:00	2026-01-07 08:00	2026-01-10 17:00			24	24	0	0	Y				
+%R	4	1001	7	1	A1030	=SUM(A1:A5) Finishes	TT_Task	TK_NotStart	2026-01-08 08:00	2026-01-10 17:00	2026-01-08 08:00	2026-01-10 17:00	2026-01-08 08:00	2026-01-10 17:00			16	16	0	0	Y				
+%R	5	1001	6	1	MF_FINISH	Project Finish	TT_FinMile	TK_NotStart	2026-01-10 08:00	2026-01-10 17:00	2026-01-10 08:00	2026-01-10 17:00	2026-01-10 08:00	2026-01-10 17:00			0	0	0	0	Y				
+%T	TASKPRED
+%F	task_id	pred_task_id	pred_type	lag_hr_cnt
+%R	3	2	PR_FS	8
+%R	4	3	PR_SS	8
+%R	5	4	PR_FS	0
+%R	2	1	PR_FS	0
+%E
