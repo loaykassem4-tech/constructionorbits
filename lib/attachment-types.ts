@@ -2,6 +2,7 @@ import type { UserRole } from "./permissions";
 
 export const ATTACHMENTS_BUCKET = "coc-attachments";
 export const DEFAULT_ATTACHMENTS_MAX_MB = 4;
+export const LARGE_ATTACHMENTS_MAX_MB = 25;
 
 export const ATTACHMENT_ENTITY_TYPES = [
   "site_daily_log",
@@ -16,6 +17,7 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "subcontractor_ipc",
   "subcontract_variation",
   "guarantee_insurance",
+  "submittal_revision",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -124,6 +126,7 @@ export interface AttachmentRecord {
   version?: number;
   supersedes_id?: string | null;
   delete_reason?: string | null;
+  contains_pricing?: boolean;
 }
 
 export function getCategoriesForEntity(
@@ -225,6 +228,19 @@ export function getCategoriesForEntity(
   }
   if (entityType === "guarantee_insurance") {
     return ["approval", "general", "invoice", "other"];
+  }
+  if (entityType === "submittal_revision") {
+    const base: AttachmentCategory[] = [
+      "drawing",
+      "general",
+      "approval",
+      "measurement_sheet",
+      "other",
+    ];
+    if (role !== "site_engineer") {
+      base.unshift("signed_consultant_form");
+    }
+    return base;
   }
   return ["measurement_sheet", "approval", "invoice", "drawing", "other", "general"];
 }
@@ -331,6 +347,7 @@ export function canRoleUploadEntityAttachments(
     case "change_order":
     case "subcontractor_ipc":
     case "subcontract_variation":
+    case "submittal_revision":
       return role === "admin" || role === "pm" || role === "tech_office";
     case "guarantee_insurance":
       return role === "admin" || role === "pm" || role === "finance";

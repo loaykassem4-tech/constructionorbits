@@ -4,6 +4,7 @@ import type { UserRole } from "./permissions";
 
 export const ATTACHMENTS_BUCKET = "coc-attachments";
 export const DEFAULT_ATTACHMENTS_MAX_MB = 4;
+export const LARGE_ATTACHMENTS_MAX_MB = 25;
 export const SIGNED_URL_EXPIRES_SECONDS = 60;
 export const MULTIPART_OVERHEAD_BYTES = 256 * 1024;
 
@@ -20,6 +21,7 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "subcontractor_ipc",
   "subcontract_variation",
   "guarantee_insurance",
+  "submittal_revision",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -130,7 +132,9 @@ export function isAllowedCategoryForEntity(
     return false;
   }
   if (category === "signed_consultant_form") {
-    return entityType === "inspection_request";
+    return (
+      entityType === "inspection_request" || entityType === "submittal_revision"
+    );
   }
   if (category === "financial_claim_doc") {
     return entityType === "project_delay" || entityType === "change_order";
@@ -181,6 +185,13 @@ export function getAttachmentsMaxBytes(): number {
   return Math.floor(getAttachmentsMaxMb() * 1024 * 1024);
 }
 
+export function getMaxBytesForEntity(entityType: AttachmentEntityType): number {
+  if (entityType === "submittal_revision") {
+    return LARGE_ATTACHMENTS_MAX_MB * 1024 * 1024;
+  }
+  return getAttachmentsMaxBytes();
+}
+
 export function getAttachmentsMaxMbLabel(): string {
   const mb = getAttachmentsMaxMb();
   return Number.isInteger(mb) ? String(mb) : mb.toFixed(1);
@@ -220,6 +231,7 @@ export function canRoleViewEntityAttachments(
     case "inspection_request":
     case "project_delay":
     case "grn":
+    case "submittal_revision":
       return true;
   }
 }
@@ -247,6 +259,7 @@ export function canRoleUploadEntityAttachments(
     case "change_order":
     case "subcontractor_ipc":
     case "subcontract_variation":
+    case "submittal_revision":
       return role === "admin" || role === "pm" || role === "tech_office";
     case "guarantee_insurance":
       return role === "admin" || role === "pm" || role === "finance";
