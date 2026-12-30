@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { SubcontractDetailClient } from "@/components/SubcontractDetailClient";
 import { requirePermission } from "@/lib/auth";
 import { getRiyadhTodayISO, isValidUuid } from "@/lib/format";
+import type { GuaranteeInsuranceRow } from "@/lib/guarantees";
 import { hasPermission } from "@/lib/permissions";
 import type {
   SubcontractVariationRow,
@@ -69,7 +70,7 @@ export default async function SubcontractDetailPage({
   if (contractRes.error || !contractRes.data) notFound();
   const contract = contractRes.data as SubcontractorContractRow;
 
-  const [projRes, compRes, boqRes] = await Promise.all([
+  const [projRes, compRes, boqRes, apgRes] = await Promise.all([
     supabase
       .from("projects")
       .select("project_code, name")
@@ -84,6 +85,14 @@ export default async function SubcontractDetailPage({
       .select("line_uid, item_code, title, unit, version_number")
       .eq("project_id", contract.project_id)
       .order("item_code", { ascending: true }),
+    supabase
+      .from("project_guarantees_insurances")
+      .select("id, record_type, direction, category, subcontract_id, status, expiry_date, amount_sar")
+      .eq("subcontract_id", contract.id)
+      .eq("record_type", "bank_guarantee")
+      .eq("direction", "received_from_subcontractor")
+      .eq("category", "advance_payment")
+      .eq("status", "active"),
   ]);
 
   const rawBoqs = (boqRes.data ?? []) as Array<{
@@ -117,6 +126,21 @@ export default async function SubcontractDetailPage({
       canApprove={hasPermission(user.role, "subcontract:approve")}
       canFinance={hasPermission(user.role, "subcontract:finance")}
       canApproveOpening={hasPermission(user.role, "subcontract:opening_approve")}
+      apgGuarantees={
+        apgRes.error
+          ? []
+          : ((apgRes.data ?? []) as Pick<
+              GuaranteeInsuranceRow,
+              | "record_type"
+              | "direction"
+              | "category"
+              | "subcontract_id"
+              | "status"
+              | "expiry_date"
+              | "amount_sar"
+            >[])
+      }
+      apgLoadError={Boolean(apgRes.error)}
       todayIso={getRiyadhTodayISO()}
     />
   );

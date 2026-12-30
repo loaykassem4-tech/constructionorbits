@@ -15,6 +15,7 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "supplier_invoice",
   "subcontractor_ipc",
   "subcontract_variation",
+  "guarantee_insurance",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -105,7 +106,7 @@ export const ATTACHMENT_CATEGORY_BADGE_CLASSES: Record<
 
 export interface AttachmentRecord {
   id: string;
-  project_id: string;
+  project_id: string | null;
   entity_type: AttachmentEntityType;
   entity_id: string;
   category: AttachmentCategory;
@@ -222,6 +223,9 @@ export function getCategoriesForEntity(
   if (entityType === "subcontract_variation") {
     return ["approval", "measurement_sheet", "drawing", "general", "other"];
   }
+  if (entityType === "guarantee_insurance") {
+    return ["approval", "general", "invoice", "other"];
+  }
   return ["measurement_sheet", "approval", "invoice", "drawing", "other", "general"];
 }
 
@@ -232,6 +236,11 @@ export function getAttachmentLockMode(
 ): AttachmentLockMode {
   const status = (entityStatus ?? "").trim().toLowerCase();
   if (!status) {
+    return "locked";
+  }
+
+  if (entityType === "guarantee_insurance") {
+    if (status === "active") return "add_only";
     return "locked";
   }
 
@@ -323,6 +332,8 @@ export function canRoleUploadEntityAttachments(
     case "subcontractor_ipc":
     case "subcontract_variation":
       return role === "admin" || role === "pm" || role === "tech_office";
+    case "guarantee_insurance":
+      return role === "admin" || role === "pm" || role === "finance";
     case "purchase_order":
       return role === "admin" || role === "pm" || role === "procurement";
     case "supplier_invoice":

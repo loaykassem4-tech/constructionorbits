@@ -188,7 +188,7 @@ export default async function ProjectsPage() {
   const [{ projects, error }, clientOptionsRes, radarData] = await Promise.all([
     getProjectsEvmList(user),
     canCreateProject ? getClientOptions(user) : Promise.resolve({ clients: [] }),
-    getAlertRadarData(user),
+    getAlertRadarData(user, { includeCompanyGuarantees: false }),
   ]);
 
   // Sum ONLY root projects (whose roll-up already includes sub-projects) -> zero double counting

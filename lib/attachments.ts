@@ -19,6 +19,7 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "supplier_invoice",
   "subcontractor_ipc",
   "subcontract_variation",
+  "guarantee_insurance",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -207,6 +208,7 @@ export function canRoleViewEntityAttachments(
     case "supplier_invoice":
     case "subcontractor_ipc":
     case "subcontract_variation":
+    case "guarantee_insurance":
       return (
         role === "admin" ||
         role === "pm" ||
@@ -246,6 +248,8 @@ export function canRoleUploadEntityAttachments(
     case "subcontractor_ipc":
     case "subcontract_variation":
       return role === "admin" || role === "pm" || role === "tech_office";
+    case "guarantee_insurance":
+      return role === "admin" || role === "pm" || role === "finance";
     case "purchase_order":
       return role === "admin" || role === "pm" || role === "procurement";
     case "supplier_invoice":
@@ -339,12 +343,13 @@ export function sanitizeDisplayFileName(raw: string | null | undefined): string 
 }
 
 export function buildAttachmentStoragePath(
-  projectId: string,
+  projectId: string | null,
   entityType: AttachmentEntityType,
   entityId: string,
   ext: DetectedAttachmentFormat["ext"]
 ): string {
-  return `${projectId.toLowerCase()}/${entityType}/${entityId.toLowerCase()}/${randomUUID().toLowerCase()}.${ext}`;
+  const prefix = projectId === null ? "company" : projectId.toLowerCase();
+  return `${prefix}/${entityType}/${entityId.toLowerCase()}/${randomUUID().toLowerCase()}.${ext}`;
 }
 
 export function computeSha256Hex(buffer: Buffer): string {

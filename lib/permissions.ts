@@ -108,6 +108,10 @@ export const PERMISSIONS = [
   "subcontract:approve",
   "subcontract:finance",
   "subcontract:opening_approve",
+  "guarantee:read",
+  "guarantee:write",
+  "guarantee:company_manage",
+  "guarantee:close",
   "quotes:read",
   "quotes:write",
   "assistant:use",
@@ -410,6 +414,21 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
     granted.add("subcontract:finance");
   }
 
+  // Phase 9C: Bank Guarantees & Insurance (ZERO site_engineer access)
+  if (row.projects !== "no") {
+    // admin, pm, tech_office, finance, procurement
+    granted.add("guarantee:read");
+  }
+  if (row.users === "manage" || row.ipc === "pay") {
+    // admin, finance: full project & company manage + release/claim/cancel
+    granted.add("guarantee:write");
+    granted.add("guarantee:company_manage");
+    granted.add("guarantee:close");
+  } else if (row.changeOrdersApprove) {
+    // pm: project-level create/edit/extend/adjust only (NO company manage, NO release/claim/cancel)
+    granted.add("guarantee:write");
+  }
+
   // Quotes
   if (row.quotes === "full" || row.quotes === "read") {
     granted.add("quotes:read");
@@ -485,6 +504,10 @@ const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "subcontract:approve",
   "subcontract:finance",
   "subcontract:opening_approve",
+  "guarantee:read",
+  "guarantee:write",
+  "guarantee:company_manage",
+  "guarantee:close",
   "quotes:read",
   "quotes:write",
   "assistant:use",
@@ -514,6 +537,7 @@ export interface NavItemDefinition {
     | "/procurement/grns"
     | "/procurement/invoices"
     | "/subcontracts"
+    | "/guarantees"
     | "/quotes"
     | "/daily-logs"
     | "/inspections"
@@ -578,6 +602,12 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     group: "contracts_guarantees",
   },
   {
+    href: "/guarantees",
+    label: "الضمانات والتأمين",
+    requiredPermission: "guarantee:read",
+    group: "contracts_guarantees",
+  },
+  {
     href: "/quotes",
     label: "مراجعة عروض الأسعار",
     requiredPermission: "quotes:read",
@@ -624,6 +654,7 @@ export const SIDEBAR_NAV_LABELS_EN: Record<NavItemDefinition["href"], string> = 
   "/procurement/invoices": "Supplier Invoices",
   "/materials": "Material Price Catalog",
   "/subcontracts": "Subcontracts & IPCs",
+  "/guarantees": "Guarantees & Insurance",
   "/quotes": "Quote Reviews",
   "/daily-logs": "Daily Site Logs",
   "/inspections": "Inspections (WIR/MIR)",

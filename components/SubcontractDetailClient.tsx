@@ -32,6 +32,7 @@ import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
 import { formatNullableNumber, formatRiyadhDate, formatSAR } from "@/lib/format";
+import { computeApgCoverage, type GuaranteeInsuranceRow } from "@/lib/guarantees";
 import type { UserRole } from "@/lib/permissions";
 import {
   getSubcontractIpcStatusBadgeClass,
@@ -73,6 +74,8 @@ export function SubcontractDetailClient({
   canApprove,
   canFinance,
   canApproveOpening,
+  apgGuarantees = [],
+  apgLoadError = false,
   todayIso,
 }: {
   contract: SubcontractorContractRow;
@@ -90,6 +93,17 @@ export function SubcontractDetailClient({
   canApprove: boolean;
   canFinance: boolean;
   canApproveOpening: boolean;
+  apgGuarantees?: readonly Pick<
+    GuaranteeInsuranceRow,
+    | "record_type"
+    | "direction"
+    | "category"
+    | "subcontract_id"
+    | "status"
+    | "expiry_date"
+    | "amount_sar"
+  >[];
+  apgLoadError?: boolean;
   todayIso: string;
 }) {
   const router = useRouter();
@@ -155,6 +169,17 @@ export function SubcontractDetailClient({
     advances.reduce((s, a) => s + Number(a.amount_ex_vat_sar), 0) -
     approvedIpcs.reduce((s, i) => s + Number(i.advance_recovery_sar), 0);
   const hasOpenIpc = ipcs.some((i) => i.status === "draft" || i.status === "submitted");
+  const advApg = useMemo(
+    () =>
+      computeApgCoverage(
+        apgGuarantees,
+        contract.id,
+        Math.max(0, advanceBalance),
+        Number(advAmt) > 0 ? Number(advAmt) : 0,
+        todayIso
+      ),
+    [apgGuarantees, contract.id, advanceBalance, advAmt, todayIso]
+  );
 
   const staleMessage = isEn
     ? "This record was updated elsewhere. Reloaded with latest state — please review before retrying."
@@ -650,6 +675,35 @@ export function SubcontractDetailClient({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl space-y-3 text-xs">
             <h3 className="text-base font-bold">{isEn ? "Record Subcontractor Advance" : "تسجيل دفعة مقدمة"}</h3>
+            {apgLoadError ? (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {isEn
+                    ? "Could not verify Advance Payment Guarantee (APG) coverage right now."
+                    : "تعذّر التحقق من تغطية ضمان الدفعة المقدمة حالياً."}
+                </span>
+              </div>
+            ) : advApg.hasShortfall ? (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div className="space-y-0.5">
+                  <p className="font-bold">
+                    {isEn
+                      ? "Warning: Insufficient APG Coverage (non-blocking)"
+                      : "تنبيه: تغطية ضمان الدفعة المقدمة غير كافية (غير مانع)"}
+                  </p>
+                  <p className="tabular-nums">
+                    {isEn ? "Required: " : "المطلوب: "}
+                    {formatSAR(advApg.requiredSar, "0", locale)} •{" "}
+                    {isEn ? "Covered: " : "المغطى: "}
+                    {formatSAR(advApg.coveredSar, "0", locale)} •{" "}
+                    {isEn ? "Shortfall: " : "العجز: "}
+                    <strong>{formatSAR(advApg.shortfallSar, "0", locale)}</strong>
+                  </p>
+                </div>
+              </div>
+            ) : null}
             <input type="date" value={advDate} onChange={(e) => setAdvDate(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2" />
             <input type="number" step="any" min="0.01" placeholder={isEn ? "Amount ex-VAT (SAR)" : "المبلغ قبل الضريبة (ر.س)"} value={advAmt} onChange={(e) => setAdvAmt(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 tabular-nums" />
             <input type="text" placeholder={isEn ? "Vendor Tax Invoice #" : "رقم الفاتورة الضريبية"} value={advInvNo} onChange={(e) => setAdvInvNo(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2" />

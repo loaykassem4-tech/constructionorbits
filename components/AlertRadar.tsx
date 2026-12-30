@@ -9,6 +9,7 @@ import {
   Package,
   Radar,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import type { AlertRadarData, AlertRadarSeverity } from "@/lib/data";
 import type { Locale } from "@/lib/i18n";
@@ -47,7 +48,9 @@ function getSeverityMeta(
   }
 }
 
-function getSourceIcon(key: "daily_logs" | "boq_margin" | "procurement") {
+function getSourceIcon(
+  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees"
+) {
   switch (key) {
     case "daily_logs":
       return ClipboardList;
@@ -55,11 +58,13 @@ function getSourceIcon(key: "daily_logs" | "boq_margin" | "procurement") {
       return ShieldAlert;
     case "procurement":
       return Package;
+    case "guarantees":
+      return ShieldCheck;
   }
 }
 
 function getSourceLabel(
-  key: "daily_logs" | "boq_margin" | "procurement",
+  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees",
   fallbackLabel: string,
   locale: Locale = "ar"
 ): string {
@@ -71,6 +76,8 @@ function getSourceLabel(
       return "BOQ Margin";
     case "procurement":
       return "Procurement";
+    case "guarantees":
+      return "Guarantees & Insurance";
     default:
       return fallbackLabel;
   }
@@ -255,6 +262,36 @@ export function AlertRadar({
           </span>
         </div>
       ) : null}
+
+      {/* Amendment F: Expired Guarantee Overflow Banner (never hidden by 6-item cap) */}
+      {(() => {
+        const visibleExpired = data.items.filter(
+          (i) => i.isExpiredGuarantee
+        ).length;
+        const hasHiddenExpired = data.expiredGuaranteesCount > visibleExpired;
+        if (!hasHiddenExpired) return null;
+        return (
+          <div
+            role="alert"
+            className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-950 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
+          >
+            <div className="flex items-center gap-2">
+              <AlertOctagon className="h-4 w-4 shrink-0 text-danger" />
+              <span>
+                {isEn
+                  ? `${data.expiredGuaranteesCount} expired ${data.expiredGuaranteesCount === 1 ? "guarantee/policy" : "guarantees/policies"} active — some are not shown in the top 6 items.`
+                  : `يوجد ${data.expiredGuaranteesCount} ضمان/وثيقة تأمين منتهية ونشطة (بعضها غير ظاهر ضمن أعلى 6 تنبيهات).`}
+              </span>
+            </div>
+            <Link
+              href={data.expiredGuaranteesHref}
+              className="font-bold underline hover:opacity-80"
+            >
+              {isEn ? "View all expired" : "عرض جميع المنتهية"}
+            </Link>
+          </div>
+        );
+      })()}
 
       {/* Top Prioritized Alert Items */}
       {data.items.length > 0 ? (
