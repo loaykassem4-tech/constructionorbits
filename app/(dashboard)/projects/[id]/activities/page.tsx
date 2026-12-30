@@ -5,6 +5,7 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { P6CpmGanttPanel } from "@/components/P6CpmGanttPanel";
 import { P6SchedulePanel } from "@/components/P6SchedulePanel";
 import { ProjectActivitiesClient } from "@/components/ProjectActivitiesClient";
+import { ScheduleGeneratorPanel } from "@/components/ScheduleGeneratorPanel";
 import { ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission, requireUser } from "@/lib/auth";
 import {
@@ -15,6 +16,7 @@ import {
 import { loadProjectCpmGanttPayload } from "@/lib/p6-cpm-view";
 import { getProjectP6Schedule } from "@/lib/p6-data";
 import { hasPermission } from "@/lib/permissions";
+import { loadScheduleGeneratorContext } from "@/lib/schedule-generator-data";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +32,11 @@ export default async function ProjectActivitiesPage({
 
   // site_engineer: assigned projects ONLY, strictly zero cost/BOQ/financial queries or UI
   if (currentUser.role === "site_engineer") {
-    const cpmPayload = await loadProjectCpmGanttPayload(currentUser, id);
-    if (cpmPayload.status === "forbidden") {
+    const [cpmPayload, genContext] = await Promise.all([
+      loadProjectCpmGanttPayload(currentUser, id),
+      loadScheduleGeneratorContext(currentUser, id),
+    ]);
+    if (cpmPayload.status === "forbidden" && !genContext) {
       redirect("/daily-logs");
     }
 
@@ -63,6 +68,9 @@ export default async function ProjectActivitiesPage({
         </div>
 
         <P6CpmGanttPanel payload={cpmPayload} />
+        {genContext ? (
+          <ScheduleGeneratorPanel userId={currentUser.id} context={genContext} />
+        ) : null}
       </div>
     );
   }
@@ -75,7 +83,7 @@ export default async function ProjectActivitiesPage({
   const canReadFinancial = hasPermission(user.role, "financial:read");
   const canWrite = hasPermission(user.role, "projects:write");
 
-  const [detailRes, activitiesRes, ratesRes, p6Res, cpmPayload] =
+  const [detailRes, activitiesRes, ratesRes, p6Res, cpmPayload, genContext] =
     await Promise.all([
       canReadFinancial
         ? getProjectControlDetail(user, id)
@@ -84,6 +92,7 @@ export default async function ProjectActivitiesPage({
       getProductivityRates(user),
       getProjectP6Schedule(user, id),
       loadProjectCpmGanttPayload(user, id),
+      loadScheduleGeneratorContext(user, id),
     ]);
 
   if (detailRes.notFound) {
@@ -121,6 +130,10 @@ export default async function ProjectActivitiesPage({
       </div>
 
       <P6CpmGanttPanel payload={cpmPayload} />
+
+      {genContext ? (
+        <ScheduleGeneratorPanel userId={user.id} context={genContext} />
+      ) : null}
 
       <P6SchedulePanel
         projectId={id}
