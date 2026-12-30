@@ -63,6 +63,78 @@ export default async function InspectionDetailPage({
   const proj = projects.find((p) => p.id === row.project_id);
   const projectLabel = proj ? `${proj.project_code} — ${proj.name}` : row.project_id;
 
+  let drawingOptions: Array<{
+    revisionId: string;
+    submittalId: string;
+    label: string;
+    status: string;
+  }> = [];
+  let linkedDrawing: {
+    revisionId: string;
+    submittalId: string;
+    submittalNo: string;
+    revisionCode: string;
+    status: string;
+  } | null = null;
+
+  if (row.request_type === "WIR") {
+    const sdRes = await supabase
+      .from("submittals")
+      .select("id, submittal_no, title")
+      .eq("project_id", row.project_id)
+      .eq("submittal_type", "SD")
+      .order("submittal_no", { ascending: true });
+
+    const sds = (sdRes.data ?? []) as Array<{
+      id: string;
+      submittal_no: string;
+      title: string;
+    }>;
+    const sdMap = new Map(sds.map((s) => [s.id, s]));
+
+    if (sds.length > 0) {
+      const revRes = await supabase
+        .from("submittal_revisions")
+        .select("id, submittal_id, revision_code, status, revision_no")
+        .in(
+          "submittal_id",
+          sds.map((s) => s.id)
+        )
+        .order("revision_no", { ascending: false });
+
+      const revs = (revRes.data ?? []) as Array<{
+        id: string;
+        submittal_id: string;
+        revision_code: string;
+        status: string;
+      }>;
+
+      drawingOptions = revs.map((r) => {
+        const s = sdMap.get(r.submittal_id);
+        return {
+          revisionId: r.id,
+          submittalId: r.submittal_id,
+          label: `${s?.submittal_no ?? "SD"} (${r.revision_code}) — ${s?.title ?? ""}`,
+          status: r.status,
+        };
+      });
+
+      if (row.drawing_revision_id) {
+        const matched = revs.find((r) => r.id === row.drawing_revision_id);
+        if (matched) {
+          const s = sdMap.get(matched.submittal_id);
+          linkedDrawing = {
+            revisionId: matched.id,
+            submittalId: matched.submittal_id,
+            submittalNo: s?.submittal_no ?? "SD",
+            revisionCode: matched.revision_code,
+            status: matched.status,
+          };
+        }
+      }
+    }
+  }
+
   return (
     <InspectionDetailClient
       row={row}
@@ -71,6 +143,8 @@ export default async function InspectionDetailPage({
       userRole={role}
       riyadhToday={getRiyadhTodayIso()}
       hasSuccessor={(successorRes.count ?? 0) > 0}
+      drawingOptions={drawingOptions}
+      linkedDrawing={linkedDrawing}
     />
   );
 }

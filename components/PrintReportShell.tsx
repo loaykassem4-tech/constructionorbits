@@ -25,6 +25,7 @@ export function PrintReportShell({
   signatures = [],
   generatedAtIso,
   locale = "ar",
+  watermark = null,
   children,
 }: {
   orientation: "portrait" | "landscape";
@@ -35,6 +36,7 @@ export function PrintReportShell({
   signatures?: ReadonlyArray<PrintSignatureBlock>;
   generatedAtIso: string;
   locale?: Locale;
+  watermark?: string | null;
   children: React.ReactNode;
 }) {
   const dir = locale === "ar" ? "rtl" : "ltr";
@@ -111,8 +113,19 @@ export function PrintReportShell({
       {/* Printable A4 Sheet — ALWAYS white background & dark text regardless of Dark Mode */}
       <article
         style={{ colorScheme: "light" }}
-        className={`${pageName} mx-auto ${maxWidthClass} rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-sm`}
+        className={`${pageName} relative mx-auto ${maxWidthClass} overflow-hidden rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-sm`}
       >
+        {watermark ? (
+          <div
+            aria-label={watermark}
+            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center select-none print:fixed"
+            style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
+          >
+            <span className="-rotate-30 rounded-2xl border-8 border-red-600/25 px-10 py-4 text-6xl font-black tracking-widest text-red-600/20 uppercase sm:text-7xl">
+              {watermark}
+            </span>
+          </div>
+        ) : null}
         {/* Company & Report Header (div role="banner" so global print CSS `header { display: none }` never hides it) */}
         <div
           role="banner"

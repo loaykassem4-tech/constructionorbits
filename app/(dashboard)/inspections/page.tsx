@@ -64,10 +64,26 @@ export default async function InspectionsPage({
   if (disciplineFilter) query = query.eq("discipline", disciplineFilter);
 
   const listRes = await query;
+  const rows = (listRes.data ?? []) as InspectionRequestRow[];
+
+  const linkedRevIds = rows
+    .map((r) => r.drawing_revision_id)
+    .filter((v): v is string => Boolean(v));
+  const supersededRevisionIds: string[] = [];
+  if (linkedRevIds.length > 0) {
+    const revRes = await supabase
+      .from("submittal_revisions")
+      .select("id, status")
+      .in("id", linkedRevIds);
+    for (const r of (revRes.data ?? []) as Array<{ id: string; status: string }>) {
+      if (r.status === "superseded") supersededRevisionIds.push(r.id);
+    }
+  }
 
   return (
     <InspectionsClient
-      rows={(listRes.data ?? []) as InspectionRequestRow[]}
+      rows={rows}
+      supersededRevisionIds={supersededRevisionIds}
       totalCount={listRes.count ?? 0}
       currentPage={currentPage}
       pageSize={PAGE_SIZE}

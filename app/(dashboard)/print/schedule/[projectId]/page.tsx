@@ -1,10 +1,14 @@
+import { cookies } from "next/headers";
 import { forbidden, notFound, redirect } from "next/navigation";
 import { PrintReportShell } from "@/components/PrintReportShell";
 import { requireUser } from "@/lib/auth";
-import { tPrint } from "@/lib/i18n";
+import { getRiyadhTodayISO } from "@/lib/format";
+import { tPrint, type Locale } from "@/lib/i18n";
 import { loadProjectCpmGanttPayload } from "@/lib/p6-cpm-view";
 import { formatPrintDate, formatPrintNumber } from "@/lib/print-format";
+import { extractP6ScheduleSnapshots } from "@/lib/schedule-baselines-data";
 import { loadScheduleGeneratorContext } from "@/lib/schedule-generator-data";
+import { computeThreeWeekLookAhead } from "@/lib/schedule-lookahead-baseline";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +22,7 @@ export default async function SchedulePrintPage({
     wbs?: string;
     q?: string;
     source?: string;
+    view?: string;
   }>;
 }) {
   const { projectId } = await params;
@@ -26,6 +31,7 @@ export default async function SchedulePrintPage({
   const wbsFilter = sp.wbs ?? "all";
   const query = (sp.q ?? "").trim();
   const source = sp.source ?? "p6";
+  const view = sp.view ?? "schedule";
 
   const user = await requireUser({
     nextPath: `/print/schedule/${projectId}`,
@@ -40,6 +46,128 @@ export default async function SchedulePrintPage({
     user.role !== "site_engineer"
   ) {
     forbidden();
+  }
+
+  if (view === "lookahead") {
+    const cookieStore = await cookies();
+    const locale: Locale =
+      cookieStore.get("coc-locale")?.value === "en" ? "en" : "ar";
+    const isEn = locale === "en";
+    const cpmPayload = await loadProjectCpmGanttPayload(user, projectId);
+    if (cpmPayload.status === "forbidden") {
+      if (user.role === "site_engineer") redirect("/daily-logs");
+      forbidden();
+    }
+    const snapshot = extractP6ScheduleSnapshots(cpmPayload);
+    if (!snapshot) {
+      notFound();
+    }
+    const todayIso = getRiyadhTodayISO();
+    const lookAhead = computeThreeWeekLookAhead(snapshot.activities, todayIso);
+
+    return (
+      <PrintReportShell
+        orientation="landscape"
+        title={
+          isEn
+            ? "3-Week Look-Ahead Schedule"
+            : "النظرة المستقبلية للجدول الزمني (3 أسابيع)"
+        }
+        subtitle={`${cpmPayload.projectCode ?? ""} ${cpmPayload.projectName ?? projectId}`.trim()}
+        backHref={`/projects/${projectId}/activities`}
+        generatedAtIso={new Date().toISOString()}
+        locale={locale}
+        meta={[
+          {
+            label: isEn ? "Look-Ahead Window" : "نافذة 21 يوماً (الرياض)",
+            value: `${lookAhead.windowStartIso} → ${lookAhead.windowEndIso}`,
+          },
+          {
+            label: isEn ? "Data Date" : "تاريخ البيانات",
+            value: formatPrintDate(snapshot.dataDate, locale),
+          },
+          {
+            label: isEn ? "Overdue Unfinished" : "متأخر وغير مكتمل",
+            value: String(lookAhead.overdueActivities.length),
+          },
+          {
+            label: isEn ? "Window Activities" : "أنشطة النافذة",
+            value: String(lookAhead.windowActivities.length),
+          },
+        ]}
+        signatures={[
+          { roleLabel: isEn ? "Planning / Technical Office" : "التخطيط / المكتب الفني" },
+          { roleLabel: isEn ? "Site Engineer" : "مهندس الموقع" },
+          { roleLabel: isEn ? "Project Manager" : "مدير المشروع" },
+        ]}
+      >
+        {lookAhead.overdueActivities.length > 0 ? (
+          <section className="space-y-2">
+            <h2 className="border-b-2 border-red-700 pb-1 text-xs font-extrabold text-red-800">
+              {isEn
+                ? `Overdue Unfinished Activities (${lookAhead.overdueActivities.length})`
+                : `الأنشطة المتأخرة وغير المكتملة (${lookAhead.overdueActivities.length})`}
+            </h2>
+            <table className="w-full border-collapse text-start text-[10px]">
+              <thead>
+                <tr className="bg-red-50 font-bold text-red-900">
+                  <th className="border border-slate-400 px-2 py-1">{isEn ? "Code" : "الرمز"}</th>
+                  <th className="border border-slate-400 px-2 py-1">{isEn ? "Activity" : "النشاط"}</th>
+                  <th className="border border-slate-400 px-2 py-1">WBS</th>
+                  <th className="border border-slate-400 px-2 py-1 text-center">{isEn ? "Start" : "البداية"}</th>
+                  <th className="border border-slate-400 px-2 py-1 text-center">{isEn ? "Finish" : "النهاية"}</th>
+                  <th className="border border-slate-400 px-2 py-1 text-end">{isEn ? "Overdue (d)" : "التأخير (يوم)"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lookAhead.overdueActivities.map((a) => (
+                  <tr key={`p-ov-${a.activityCode}`}>
+                    <td className="border border-slate-300 px-2 py-1 font-mono font-bold">{a.activityCode}</td>
+                    <td className="border border-slate-300 px-2 py-1">{a.taskName}</td>
+                    <td className="border border-slate-300 px-2 py-1">{a.wbsLabel ?? "—"}</td>
+                    <td className="border border-slate-300 px-2 py-1 text-center tabular-nums">{formatPrintDate(a.startDate, locale)}</td>
+                    <td className="border border-slate-300 px-2 py-1 text-center tabular-nums">{formatPrintDate(a.finishDate, locale)}</td>
+                    <td className="border border-slate-300 px-2 py-1 text-end font-bold text-red-800 tabular-nums">+{a.overdueDays}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+
+        <section className="space-y-2">
+          <h2 className="border-b-2 border-slate-900 pb-1 text-xs font-extrabold text-slate-900">
+            {isEn
+              ? `Upcoming 21-Day Activities (${lookAhead.windowActivities.length})`
+              : `أنشطة الـ 21 يوماً القادمة (${lookAhead.windowActivities.length})`}
+          </h2>
+          <table className="w-full border-collapse text-start text-[10px]">
+            <thead>
+              <tr className="bg-slate-100 font-bold text-slate-900">
+                <th className="border border-slate-400 px-2 py-1">{isEn ? "Code" : "الرمز"}</th>
+                <th className="border border-slate-400 px-2 py-1">{isEn ? "Activity" : "النشاط"}</th>
+                <th className="border border-slate-400 px-2 py-1">WBS</th>
+                <th className="border border-slate-400 px-2 py-1 text-center">{isEn ? "Start" : "البداية"}</th>
+                <th className="border border-slate-400 px-2 py-1 text-center">{isEn ? "Finish" : "النهاية"}</th>
+                <th className="border border-slate-400 px-2 py-1 text-center">{isEn ? "Critical" : "حرج"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lookAhead.windowActivities.map((a) => (
+                <tr key={`p-win-${a.activityCode}`}>
+                  <td className="border border-slate-300 px-2 py-1 font-mono font-bold">{a.activityCode}</td>
+                  <td className="border border-slate-300 px-2 py-1">{a.taskName}</td>
+                  <td className="border border-slate-300 px-2 py-1">{a.wbsLabel ?? "—"}</td>
+                  <td className="border border-slate-300 px-2 py-1 text-center tabular-nums">{formatPrintDate(a.startDate, locale)}</td>
+                  <td className="border border-slate-300 px-2 py-1 text-center tabular-nums">{formatPrintDate(a.finishDate, locale)}</td>
+                  <td className="border border-slate-300 px-2 py-1 text-center">{a.isCritical ? (isEn ? "Yes" : "نعم") : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </PrintReportShell>
+    );
   }
 
   if (source === "generated") {

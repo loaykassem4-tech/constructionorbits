@@ -6,6 +6,7 @@ import { P6CpmGanttPanel } from "@/components/P6CpmGanttPanel";
 import { P6SchedulePanel } from "@/components/P6SchedulePanel";
 import { ProjectActivitiesClient } from "@/components/ProjectActivitiesClient";
 import { ScheduleGeneratorPanel } from "@/components/ScheduleGeneratorPanel";
+import { ScheduleLookAheadAndBaselinePanel } from "@/components/ScheduleLookAheadAndBaselinePanel";
 import { ProjectStatusBadge } from "@/components/StatusBadge";
 import { requirePermission, requireUser } from "@/lib/auth";
 import {
@@ -13,9 +14,14 @@ import {
   getProjectActivities,
   getProjectControlDetail,
 } from "@/lib/data";
+import { getRiyadhTodayISO } from "@/lib/format";
 import { loadProjectCpmGanttPayload } from "@/lib/p6-cpm-view";
 import { getProjectP6Schedule } from "@/lib/p6-data";
 import { hasPermission } from "@/lib/permissions";
+import {
+  extractP6ScheduleSnapshots,
+  loadProjectScheduleBaselines,
+} from "@/lib/schedule-baselines-data";
 import { loadScheduleGeneratorContext } from "@/lib/schedule-generator-data";
 
 export const dynamic = "force-dynamic";
@@ -32,13 +38,17 @@ export default async function ProjectActivitiesPage({
 
   // site_engineer: assigned projects ONLY, strictly zero cost/BOQ/financial queries or UI
   if (currentUser.role === "site_engineer") {
-    const [cpmPayload, genContext] = await Promise.all([
+    const [cpmPayload, genContext, baselinesData] = await Promise.all([
       loadProjectCpmGanttPayload(currentUser, id),
       loadScheduleGeneratorContext(currentUser, id),
+      loadProjectScheduleBaselines(currentUser, id),
     ]);
     if (cpmPayload.status === "forbidden" && !genContext) {
       redirect("/daily-logs");
     }
+
+    const p6Snapshot = extractP6ScheduleSnapshots(cpmPayload);
+    const todayIso = getRiyadhTodayISO();
 
     return (
       <div className="space-y-6">
@@ -67,6 +77,22 @@ export default async function ProjectActivitiesPage({
           ) : null}
         </div>
 
+        {p6Snapshot ? (
+          <ScheduleLookAheadAndBaselinePanel
+            projectId={id}
+            todayIso={todayIso}
+            sourceType="p6"
+            sourceId={p6Snapshot.sourceId}
+            dataDate={p6Snapshot.dataDate}
+            currentActivities={p6Snapshot.activities}
+            baselines={baselinesData.baselines}
+            comparisonBaseline={baselinesData.comparisonBaseline}
+            comparisonActivities={baselinesData.comparisonActivities}
+            canManageBaselines={false}
+            schemaMissing={baselinesData.schemaMissing}
+          />
+        ) : null}
+
         <P6CpmGanttPanel payload={cpmPayload} />
         {genContext ? (
           <ScheduleGeneratorPanel userId={currentUser.id} context={genContext} />
@@ -83,7 +109,7 @@ export default async function ProjectActivitiesPage({
   const canReadFinancial = hasPermission(user.role, "financial:read");
   const canWrite = hasPermission(user.role, "projects:write");
 
-  const [detailRes, activitiesRes, ratesRes, p6Res, cpmPayload, genContext] =
+  const [detailRes, activitiesRes, ratesRes, p6Res, cpmPayload, genContext, baselinesData] =
     await Promise.all([
       canReadFinancial
         ? getProjectControlDetail(user, id)
@@ -93,6 +119,7 @@ export default async function ProjectActivitiesPage({
       getProjectP6Schedule(user, id),
       loadProjectCpmGanttPayload(user, id),
       loadScheduleGeneratorContext(user, id),
+      loadProjectScheduleBaselines(user, id),
     ]);
 
   if (detailRes.notFound) {
@@ -100,6 +127,10 @@ export default async function ProjectActivitiesPage({
   }
 
   const project = detailRes.project;
+  const p6Snapshot = extractP6ScheduleSnapshots(cpmPayload);
+  const todayIso = getRiyadhTodayISO();
+  const canManageBaselines =
+    user.role === "admin" || user.role === "pm" || user.role === "tech_office";
 
   return (
     <div className="space-y-6">
@@ -128,6 +159,22 @@ export default async function ProjectActivitiesPage({
           </p>
         ) : null}
       </div>
+
+      {p6Snapshot ? (
+        <ScheduleLookAheadAndBaselinePanel
+          projectId={id}
+          todayIso={todayIso}
+          sourceType="p6"
+          sourceId={p6Snapshot.sourceId}
+          dataDate={p6Snapshot.dataDate}
+          currentActivities={p6Snapshot.activities}
+          baselines={baselinesData.baselines}
+          comparisonBaseline={baselinesData.comparisonBaseline}
+          comparisonActivities={baselinesData.comparisonActivities}
+          canManageBaselines={canManageBaselines}
+          schemaMissing={baselinesData.schemaMissing}
+        />
+      ) : null}
 
       <P6CpmGanttPanel payload={cpmPayload} />
 

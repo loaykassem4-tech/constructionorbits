@@ -5,6 +5,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   ClipboardList,
+  Compass,
+  FileCheck2,
   Info,
   Package,
   Radar,
@@ -49,7 +51,7 @@ function getSeverityMeta(
 }
 
 function getSourceIcon(
-  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees"
+  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees" | "submittals" | "precon"
 ) {
   switch (key) {
     case "daily_logs":
@@ -60,11 +62,15 @@ function getSourceIcon(
       return Package;
     case "guarantees":
       return ShieldCheck;
+    case "submittals":
+      return FileCheck2;
+    case "precon":
+      return Compass;
   }
 }
 
 function getSourceLabel(
-  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees",
+  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees" | "submittals" | "precon",
   fallbackLabel: string,
   locale: Locale = "ar"
 ): string {
@@ -78,6 +84,10 @@ function getSourceLabel(
       return "Procurement";
     case "guarantees":
       return "Guarantees & Insurance";
+    case "submittals":
+      return "Overdue Submittals";
+    case "precon":
+      return "Pre-Con Offers";
     default:
       return fallbackLabel;
   }

@@ -237,3 +237,47 @@ export async function createInspectionResubmissionAction(input: {
     return { ok: false, message: "تعذر الاتصال بالخادم." };
   }
 }
+
+export async function linkWirDrawingRevisionAction(input: {
+  inspectionId: string;
+  drawingRevisionId: string | null;
+}): Promise<InspectionActionResult> {
+  const auth = await requireActionPermission("inspections:write");
+  if (!auth.ok) return { ok: false, message: auth.error };
+
+  if (!isValidUuid(input.inspectionId)) {
+    return { ok: false, message: "معرف طلب الفحص غير صالح." };
+  }
+  if (
+    input.drawingRevisionId !== null &&
+    !isValidUuid(input.drawingRevisionId)
+  ) {
+    return { ok: false, message: "معرف إصدار المخطط غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc("link_wir_drawing_revision", {
+      p_inspection_id: input.inspectionId,
+      p_drawing_revision_id: input.drawingRevisionId,
+    });
+
+    if (error) {
+      return {
+        ok: false,
+        message: mapRpcErrorToArabic(error, "تعذر ربط المخطط التنفيذي بطلب الفحص."),
+      };
+    }
+
+    revalidateInspections(input.inspectionId);
+    return {
+      ok: true,
+      message: input.drawingRevisionId
+        ? "تم ربط المخطط التنفيذي بطلب الفحص بنجاح."
+        : "تم إلغاء ربط المخطط التنفيذي.",
+      id: input.inspectionId,
+    };
+  } catch {
+    return { ok: false, message: "تعذر الاتصال بالخادم." };
+  }
+}

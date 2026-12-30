@@ -90,6 +90,12 @@ export const PERMISSIONS = [
   "inspections:read",
   "inspections:write",
   "inspections:decide",
+  "submittals:read",
+  "submittals:write",
+  "submittals:decide",
+  "precon:read",
+  "precon:write",
+  "precon:approve",
   "delays:read",
   "delays:write",
   "delays:submit_eot",
@@ -108,6 +114,13 @@ export const PERMISSIONS = [
   "subcontract:approve",
   "subcontract:finance",
   "subcontract:opening_approve",
+  "subcontractors:manage",
+  "subcontractors:ledger",
+  "print:purchase_order",
+  "print:subcontract_ipc",
+  "precon:read",
+  "precon:write",
+  "precon:approve",
   "guarantee:read",
   "guarantee:write",
   "guarantee:company_manage",
@@ -343,6 +356,8 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
   // Phase 8: WIR/MIR Inspections & Site Delays / EOT
   granted.add("inspections:read");
   granted.add("delays:read");
+  // Phase 11B: Drawings & Material Submittals (site_engineer read-only current approved)
+  granted.add("submittals:read");
   if (row.dailyLogs === "create_submit_own") {
     granted.add("inspections:write");
     granted.add("delays:write");
@@ -350,8 +365,16 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
   if (row.dailyLogs === "view_approve") {
     granted.add("inspections:write");
     granted.add("inspections:decide");
+    granted.add("submittals:write");
+    granted.add("submittals:decide");
+    granted.add("precon:read");
+    granted.add("precon:write");
     granted.add("delays:write");
     granted.add("delays:submit_eot");
+  }
+  if (row.users === "manage" || row.changeOrdersApprove) {
+    // admin, pm
+    granted.add("precon:approve");
   }
 
   // Phase 9A: 3-Way Matching (PO -> GRN -> Supplier Invoice)
@@ -402,16 +425,31 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
     granted.add("subcontract:approve");
     granted.add("subcontract:finance");
     granted.add("subcontract:opening_approve");
+    granted.add("subcontractors:manage");
+    granted.add("subcontractors:ledger");
+    granted.add("print:purchase_order");
+    granted.add("print:subcontract_ipc");
   } else if (row.changeOrdersApprove) {
     // pm
     granted.add("subcontract:write");
     granted.add("subcontract:approve");
+    granted.add("subcontractors:manage");
+    granted.add("subcontractors:ledger");
+    granted.add("print:purchase_order");
+    granted.add("print:subcontract_ipc");
   } else if (row.changeOrdersCreate) {
     // tech_office
     granted.add("subcontract:write");
   } else if (row.ipc === "pay") {
     // finance
     granted.add("subcontract:finance");
+    granted.add("subcontractors:manage");
+    granted.add("subcontractors:ledger");
+    granted.add("print:purchase_order");
+    granted.add("print:subcontract_ipc");
+  } else if (row.procurementWrite && !row.changeOrdersCreate) {
+    // procurement
+    granted.add("print:purchase_order");
   }
 
   // Phase 9C: Bank Guarantees & Insurance (ZERO site_engineer access)
@@ -504,6 +542,13 @@ const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "subcontract:approve",
   "subcontract:finance",
   "subcontract:opening_approve",
+  "subcontractors:manage",
+  "subcontractors:ledger",
+  "print:purchase_order",
+  "print:subcontract_ipc",
+  "precon:read",
+  "precon:write",
+  "precon:approve",
   "guarantee:read",
   "guarantee:write",
   "guarantee:company_manage",
@@ -537,10 +582,13 @@ export interface NavItemDefinition {
     | "/procurement/grns"
     | "/procurement/invoices"
     | "/subcontracts"
+    | "/subcontractors"
     | "/guarantees"
     | "/quotes"
     | "/daily-logs"
     | "/inspections"
+    | "/submittals"
+    | "/precon"
     | "/delays"
     | "/team"
     | "/assistant"
@@ -602,6 +650,12 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     group: "contracts_guarantees",
   },
   {
+    href: "/subcontractors",
+    label: "دليل وكشف حساب المقاولين",
+    requiredPermission: "subcontractors:ledger",
+    group: "contracts_guarantees",
+  },
+  {
     href: "/guarantees",
     label: "الضمانات والتأمين",
     requiredPermission: "guarantee:read",
@@ -621,6 +675,16 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     href: "/inspections",
     label: "طلبات الفحص (WIR/MIR)",
     requiredPermission: "inspections:read",
+  },
+  {
+    href: "/submittals",
+    label: "المخططات واعتماد المواد (SD/MS)",
+    requiredPermission: "submittals:read",
+  },
+  {
+    href: "/precon",
+    label: "استوديو ما قبل التنفيذ",
+    requiredPermission: "precon:read",
   },
   {
     href: "/delays",
@@ -654,10 +718,13 @@ export const SIDEBAR_NAV_LABELS_EN: Record<NavItemDefinition["href"], string> = 
   "/procurement/invoices": "Supplier Invoices",
   "/materials": "Material Price Catalog",
   "/subcontracts": "Subcontracts & IPCs",
+  "/subcontractors": "Subcontractors & Ledger",
   "/guarantees": "Guarantees & Insurance",
   "/quotes": "Quote Reviews",
   "/daily-logs": "Daily Site Logs",
   "/inspections": "Inspections (WIR/MIR)",
+  "/submittals": "Drawings & Submittals (SD/MS)",
+  "/precon": "Pre-Construction Studio",
   "/delays": "Delays & EOT",
   "/team": "Team & Tasks",
   "/assistant": "AI Assistant",

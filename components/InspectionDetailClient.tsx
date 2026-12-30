@@ -16,10 +16,12 @@ import {
 import {
   closeInspectionCommentsAction,
   createInspectionResubmissionAction,
+  linkWirDrawingRevisionAction,
   recordInspectionDecisionAction,
   transitionInspectionRequestAction,
 } from "@/app/(dashboard)/inspections/actions";
 import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
+import { useLanguage } from "@/components/LanguageProvider";
 import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
 import {
   INSPECTION_DISCIPLINE_LABELS,
@@ -42,6 +44,8 @@ export function InspectionDetailClient({
   userRole,
   riyadhToday,
   hasSuccessor,
+  drawingOptions = [],
+  linkedDrawing = null,
 }: {
   row: InspectionRequestRow;
   projectLabel: string;
@@ -49,9 +53,27 @@ export function InspectionDetailClient({
   userRole: UserRole;
   riyadhToday: string;
   hasSuccessor: boolean;
+  drawingOptions?: Array<{
+    revisionId: string;
+    submittalId: string;
+    label: string;
+    status: string;
+  }>;
+  linkedDrawing?: {
+    revisionId: string;
+    submittalId: string;
+    submittalNo: string;
+    revisionCode: string;
+    status: string;
+  } | null;
 }) {
   const router = useRouter();
+  const { locale } = useLanguage();
+  const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
+  const [selectedDrawingRevId, setSelectedDrawingRevId] = useState(
+    row.drawing_revision_id ?? ""
+  );
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     message: string;
@@ -219,6 +241,28 @@ export function InspectionDetailClient({
         </div>
       </div>
 
+      {linkedDrawing?.status === "superseded" ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
+            <span>
+              {isEn
+                ? `Warning (non-blocking): The linked drawing ${linkedDrawing.submittalNo} (${linkedDrawing.revisionCode}) has been SUPERSEDED by a newer approved revision.`
+                : `تحذير (غير مانع): المخطط التنفيذي المرتبط ${linkedDrawing.submittalNo} (${linkedDrawing.revisionCode}) تم استبداله بإصدار أحدث معتمد (SUPERSEDED).`}
+            </span>
+          </div>
+          <Link
+            href={`/submittals/${linkedDrawing.submittalId}`}
+            className="font-bold underline hover:opacity-80"
+          >
+            {isEn ? "View latest revision" : "عرض أحدث إصدار"}
+          </Link>
+        </div>
+      ) : null}
+
       {notice ? (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
@@ -282,6 +326,74 @@ export function InspectionDetailClient({
           </div>
         ) : null}
       </div>
+
+      {/* Optional WIR -> Shop Drawing Revision Link */}
+      {row.request_type === "WIR" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 text-xs">
+          <div className="space-y-0.5">
+            <p className="font-bold text-foreground">
+              {isEn
+                ? "Linked Shop Drawing Revision (Optional)"
+                : "المخطط التنفيذي المرتبط (اختياري)"}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {linkedDrawing ? (
+                <Link
+                  href={`/submittals/${linkedDrawing.submittalId}`}
+                  className="font-semibold text-primary hover:underline dark:text-accent"
+                >
+                  {linkedDrawing.submittalNo} ({linkedDrawing.revisionCode})
+                </Link>
+              ) : isEn ? (
+                "No drawing revision linked."
+              ) : (
+                "لا يوجد مخطط مرتبط."
+              )}
+            </p>
+          </div>
+          {canRoleCreateInspection(userRole) &&
+          (row.status === "draft" || row.status === "submitted") &&
+          drawingOptions.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedDrawingRevId}
+                onChange={(e) => setSelectedDrawingRevId(e.target.value)}
+                className="max-w-xs rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground"
+              >
+                <option value="">
+                  {isEn ? "— None —" : "— بدون ربط —"}
+                </option>
+                {drawingOptions.map((opt) => (
+                  <option key={opt.revisionId} value={opt.revisionId}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => {
+                  setNotice(null);
+                  startTransition(async () => {
+                    const res = await linkWirDrawingRevisionAction({
+                      inspectionId: row.id,
+                      drawingRevisionId: selectedDrawingRevId || null,
+                    });
+                    setNotice({
+                      tone: res.ok ? "success" : "error",
+                      message: res.message,
+                    });
+                    router.refresh();
+                  });
+                }}
+                className="rounded-xl border border-border bg-background px-3 py-1.5 font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+              >
+                {isEn ? "Save Link" : "حفظ الربط"}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Consultant Decision Form */}
       {canDecide ? (
