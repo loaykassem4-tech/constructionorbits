@@ -133,6 +133,7 @@ BEGIN
 
   -- Test 2: Direct UPDATE bypass rejected + child freeze in review
   v_failed := false;
+  v_err := NULL;
   BEGIN
     UPDATE public.precon_studies SET status = 'approved' WHERE id = v_study_id;
   EXCEPTION WHEN OTHERS THEN
@@ -144,6 +145,7 @@ BEGIN
   END IF;
 
   v_failed := false;
+  v_err := NULL;
   BEGIN
     PERFORM public.add_precon_assumption(v_study_id, 'risk', 'Frozen test');
   EXCEPTION WHEN OTHERS THEN
