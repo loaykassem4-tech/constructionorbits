@@ -7,6 +7,7 @@ import {
   AlertCircle,
   CheckCircle2,
   FileSpreadsheet,
+  Info,
   Loader2,
   Lock,
   Paperclip,
@@ -18,6 +19,7 @@ import {
 import { recordActualCostAction } from "@/app/(dashboard)/projects/[id]/actual-costs/actions";
 import { EmptyState } from "@/components/EmptyState";
 import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
+import { useLanguage } from "@/components/LanguageProvider";
 import { formatRiyadhDate, formatSAR } from "@/lib/format";
 import type { UserRole } from "@/lib/permissions";
 import type { ActualCostRow, BoqItemControl, CostCategory } from "@/lib/types";
@@ -73,6 +75,8 @@ export function ActualCostsClient({
   canUploadAttachments: boolean;
 }) {
   const router = useRouter();
+  const { locale } = useLanguage();
+  const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
   const [isRetrying, startRetryTransition] = useTransition();
   const submittingRef = useRef(false);
@@ -164,6 +168,26 @@ export function ActualCostsClient({
 
   return (
     <div className="space-y-4">
+      <div
+        role="note"
+        className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-sky-300/70 bg-sky-50/80 px-4 py-3 text-xs text-sky-950 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100"
+      >
+        <div className="flex items-start gap-2.5">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700 dark:text-sky-300" />
+          <p className="leading-relaxed">
+            {isEn
+              ? "Approved Purchase Order supplier invoices are posted to Actual Costs automatically upon approval. Do not re-enter them manually to avoid double-counting."
+              : "تُرحَّل فواتير الموردين المرتبطة بأوامر الشراء تلقائياً إلى التكاليف الفعلية فور اعتمادها. يُرجى عدم إدخالها يدوياً لتجنّب احتساب التكلفة مرتين."}
+          </p>
+        </div>
+        <Link
+          href="/procurement/invoices"
+          className="shrink-0 font-semibold text-sky-800 underline underline-offset-2 hover:text-sky-950 dark:text-sky-200 dark:hover:text-sky-100"
+        >
+          {isEn ? "View Supplier Invoices" : "عرض فواتير الموردين"}
+        </Link>
+      </div>
+
       {notice ? (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
@@ -358,7 +382,40 @@ export function ActualCostsClient({
                         {CATEGORY_LABELS.get(cost.category) ?? cost.category}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-foreground">
-                        {cost.description || "—"}
+                        <div className="space-y-1">
+                          <p>{cost.description || "—"}</p>
+                          {cost.source_supplier_invoice_id ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Link
+                                href={`/procurement/invoices/${cost.source_supplier_invoice_id}`}
+                                className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-900 ring-1 ring-inset ring-sky-300 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-200 dark:ring-sky-400/30"
+                              >
+                                {isEn
+                                  ? "Auto-posted (PO Invoice)"
+                                  : "مرحّل تلقائياً (فاتورة مورد)"}
+                              </Link>
+                              {cost.is_reversal ? (
+                                <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800 ring-1 ring-inset ring-rose-300 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-400/30">
+                                  {isEn ? "Reversal" : "قيد عكسي"}
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
+                          {cost.source_subcontractor_ipc_id ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-900 ring-1 ring-inset ring-indigo-300 dark:bg-indigo-500/15 dark:text-indigo-200 dark:ring-indigo-400/30">
+                                {isEn
+                                  ? "Auto-posted (Subcontractor IPC)"
+                                  : "مرحّل تلقائياً (مستخلص مقاول باطن)"}
+                              </span>
+                              {cost.is_reversal ? (
+                                <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800 ring-1 ring-inset ring-rose-300 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-400/30">
+                                  {isEn ? "Reversal" : "قيد عكسي"}
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
                         {cost.reference_no || "—"}
@@ -367,14 +424,34 @@ export function ActualCostsClient({
                         {formatSAR(cost.amount)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
-                        <button
-                          type="button"
-                          onClick={() => setAttachmentsCost(cost)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
-                        >
-                          <Paperclip className="h-3.5 w-3.5 text-primary dark:text-accent" />
-                          <span>المرفقات</span>
-                        </button>
+                        {cost.source_supplier_invoice_id ? (
+                          <Link
+                            href={`/procurement/invoices/${cost.source_supplier_invoice_id}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-muted dark:text-accent"
+                          >
+                            <span>
+                              {isEn ? "View Invoice" : "عرض الفاتورة"}
+                            </span>
+                          </Link>
+                        ) : cost.source_subcontractor_ipc_id ? (
+                          <Link
+                            href="/subcontracts"
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-muted dark:text-accent"
+                          >
+                            <span>
+                              {isEn ? "View Subcontracts" : "عرض عقود الباطن"}
+                            </span>
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setAttachmentsCost(cost)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                          >
+                            <Paperclip className="h-3.5 w-3.5 text-primary dark:text-accent" />
+                            <span>{isEn ? "Attachments" : "المرفقات"}</span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthenticatedUserProfile } from "./auth";
 import { getRiyadhLast7DaysRange, isValidUuid } from "./format";
+import { buildExpiredGuaranteesHref } from "./guarantees";
 import { hasPermission } from "./permissions";
 import { SupabaseConfigError } from "./supabase/errors";
 import { createSupabaseServerClient } from "./supabase/server";
@@ -1799,7 +1800,7 @@ export async function getProjectActualCosts(
     const { data, count, error } = await supabase
       .from("actual_costs")
       .select(
-        "id, project_id, boq_item_id, cost_date, category, description, amount, reference_no, is_accrued, is_installed, status, created_by, approved_by, created_at",
+        "id, project_id, boq_item_id, cost_date, category, description, amount, reference_no, is_accrued, is_installed, status, created_by, approved_by, created_at, source_supplier_invoice_id, source_subcontractor_ipc_id, is_reversal",
         { count: "exact" }
       )
       .eq("project_id", projectId)
@@ -1835,6 +1836,15 @@ export async function getProjectActualCosts(
       approved_by:
         typeof row.approved_by === "string" ? row.approved_by : null,
       created_at: typeof row.created_at === "string" ? row.created_at : null,
+      source_supplier_invoice_id:
+        typeof row.source_supplier_invoice_id === "string"
+          ? row.source_supplier_invoice_id
+          : null,
+      source_subcontractor_ipc_id:
+        typeof row.source_subcontractor_ipc_id === "string"
+          ? row.source_subcontractor_ipc_id
+          : null,
+      is_reversal: Boolean(row.is_reversal),
     }));
 
     return {
@@ -2191,15 +2201,16 @@ export type AlertRadarSeverity = "critical" | "warning" | "info";
 
 export interface AlertRadarItem {
   id: string;
-  category: "daily_logs" | "boq_margin" | "procurement";
+  category: "daily_logs" | "boq_margin" | "procurement" | "guarantees";
   severity: AlertRadarSeverity;
   title: string;
   subtitle: string;
   href: string;
+  isExpiredGuarantee?: boolean;
 }
 
 export interface AlertRadarSourceState {
-  key: "daily_logs" | "boq_margin" | "procurement";
+  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees";
   label: string;
   count: number;
   error?: string;
@@ -2211,6 +2222,9 @@ export interface AlertRadarData {
   sources: AlertRadarSourceState[];
   items: AlertRadarItem[];
   failedSources: string[];
+  expiredGuaranteesCount: number;
+  expiredGuaranteesHref: string;
+  includeCompanyGuarantees: boolean;
 }
 
 const SEVERITY_ORDER: Record<AlertRadarSeverity, number> = {
@@ -2227,15 +2241,26 @@ const SEVERITY_ORDER: Record<AlertRadarSeverity, number> = {
  * - Long-Lead procurement risks: ONLY roles with `projects:read` (NEVER site_engineer)
  */
 export async function getAlertRadarData(
-  caller: AuthenticatedUserProfile
+  caller: AuthenticatedUserProfile,
+  options?: { includeCompanyGuarantees?: boolean }
 ): Promise<AlertRadarData> {
+  const includeCompanyGuarantees = options?.includeCompanyGuarantees ?? true;
+  const expiredGuaranteesHref = buildExpiredGuaranteesHref(
+    includeCompanyGuarantees
+  );
   const canReadCosting = hasPermission(caller.role, "costing:read");
   const canReadProjects = hasPermission(caller.role, "projects:read");
   const canApproveLogs = hasPermission(caller.role, "daily_logs:approve");
+  const canReadGuarantees =
+    caller.role === "admin" ||
+    caller.role === "pm" ||
+    caller.role === "finance" ||
+    caller.role === "procurement";
 
   const sources: AlertRadarSourceState[] = [];
   const items: AlertRadarItem[] = [];
   const failedSources: string[] = [];
+  let expiredGuaranteesCount = 0;
 
   try {
     const supabase = await createSupabaseServerClient();
@@ -2452,7 +2477,100 @@ export async function getAlertRadarData(
         })()
       : Promise.resolve();
 
-    await Promise.all([dailyLogsPromise, boqRiskPromise, procurementPromise]);
+    // 4) Guarantees & Insurance expiry alerts (admin, pm, finance, procurement)
+    const guaranteesPromise = canReadGuarantees
+      ? (async () => {
+          try {
+            let listQuery = supabase
+              .from("v_guarantee_alerts")
+              .select(
+                "id, project_id, is_company_level, record_type, category, reference_no, issuing_institution, days_remaining, effective_status, severity",
+                { count: "exact" }
+              )
+              .order("days_remaining", { ascending: true })
+              .limit(6);
+
+            let expiredQuery = supabase
+              .from("v_guarantee_alerts")
+              .select("id", { count: "exact", head: true })
+              .eq("effective_status", "expired");
+
+            if (!includeCompanyGuarantees) {
+              listQuery = listQuery.eq("is_company_level", false);
+              expiredQuery = expiredQuery.eq("is_company_level", false);
+            }
+
+            const [listRes, expiredRes] = await Promise.all([
+              listQuery,
+              expiredQuery,
+            ]);
+
+            if (listRes.error || expiredRes.error) {
+              throw new Error("Guarantees alert query failed");
+            }
+
+            expiredGuaranteesCount = expiredRes.count ?? 0;
+
+            sources.push({
+              key: "guarantees",
+              label: "الضمانات والتأمين",
+              count: listRes.count ?? 0,
+            });
+
+            const rows = (listRes.data ?? []) as Array<{
+              id: string;
+              project_id: string | null;
+              is_company_level: boolean;
+              reference_no: string;
+              issuing_institution: string;
+              days_remaining: number;
+              effective_status: "expired" | "expiring_soon";
+              severity: AlertRadarSeverity;
+            }>;
+
+            for (const row of rows) {
+              const proj = row.project_id
+                ? projectsMap.get(row.project_id)
+                : undefined;
+              const isExpired = row.effective_status === "expired";
+              const scopeText = row.is_company_level
+                ? "وثيقة شركة"
+                : proj
+                  ? proj.name
+                  : "مشروع";
+              items.push({
+                id: `guar-${row.id}`,
+                category: "guarantees",
+                severity: row.severity,
+                title: `${row.reference_no} — ${row.issuing_institution}`,
+                subtitle: `${scopeText} • ${
+                  isExpired
+                    ? `منتهي منذ ${Math.abs(row.days_remaining)} يوم`
+                    : `ينتهي خلال ${row.days_remaining} يوم`
+                }`,
+                href: `/guarantees/${row.id}`,
+                isExpiredGuarantee: isExpired,
+              });
+            }
+          } catch (err) {
+            const msg = getSafeArabicErrorMessage(err);
+            sources.push({
+              key: "guarantees",
+              label: "الضمانات والتأمين",
+              count: 0,
+              error: msg,
+            });
+            failedSources.push("الضمانات والتأمين");
+          }
+        })()
+      : Promise.resolve();
+
+    await Promise.all([
+      dailyLogsPromise,
+      boqRiskPromise,
+      procurementPromise,
+      guaranteesPromise,
+    ]);
 
     items.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 
@@ -2474,6 +2592,9 @@ export async function getAlertRadarData(
       sources,
       items: items.slice(0, 6),
       failedSources,
+      expiredGuaranteesCount,
+      expiredGuaranteesHref,
+      includeCompanyGuarantees,
     };
   } catch {
     return {
@@ -2482,6 +2603,9 @@ export async function getAlertRadarData(
       sources: [],
       items: [],
       failedSources: ["رادار التنبيهات"],
+      expiredGuaranteesCount: 0,
+      expiredGuaranteesHref,
+      includeCompanyGuarantees,
     };
   }
 }

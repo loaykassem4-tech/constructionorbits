@@ -12,6 +12,14 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "actual_cost",
   "change_order",
   "ipc",
+  "inspection_request",
+  "project_delay",
+  "purchase_order",
+  "grn",
+  "supplier_invoice",
+  "subcontractor_ipc",
+  "subcontract_variation",
+  "guarantee_insurance",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -26,6 +34,8 @@ export const ATTACHMENT_CATEGORIES = [
   "measurement_sheet",
   "approval",
   "drawing",
+  "signed_consultant_form",
+  "financial_claim_doc",
   "general",
   "other",
 ] as const;
@@ -42,6 +52,8 @@ export const ATTACHMENT_CATEGORY_LABELS_AR: Record<AttachmentCategory, string> =
   measurement_sheet: "كشف حصر كميات",
   approval: "اعتماد / موافقة",
   drawing: "مخطط هندسي",
+  signed_consultant_form: "نموذج استشاري موقّع",
+  financial_claim_doc: "مستند مطالبة مالية (مقيّد)",
   general: "مستند عام",
   other: "أخرى",
 };
@@ -107,7 +119,21 @@ export function isAllowedCategoryForEntity(
     category === "site_photo_before" ||
     category === "site_photo_after"
   ) {
-    return entityType === "site_daily_log";
+    return (
+      entityType === "site_daily_log" ||
+      entityType === "inspection_request" ||
+      entityType === "project_delay" ||
+      entityType === "grn"
+    );
+  }
+  if (entityType === "grn" && category === "invoice") {
+    return false;
+  }
+  if (category === "signed_consultant_form") {
+    return entityType === "inspection_request";
+  }
+  if (category === "financial_claim_doc") {
+    return entityType === "project_delay" || entityType === "change_order";
   }
   return true;
 }
@@ -178,6 +204,11 @@ export function canRoleViewEntityAttachments(
         role === "finance"
       );
     case "change_order":
+    case "purchase_order":
+    case "supplier_invoice":
+    case "subcontractor_ipc":
+    case "subcontract_variation":
+    case "guarantee_insurance":
       return (
         role === "admin" ||
         role === "pm" ||
@@ -186,6 +217,9 @@ export function canRoleViewEntityAttachments(
         role === "procurement"
       );
     case "site_daily_log":
+    case "inspection_request":
+    case "project_delay":
+    case "grn":
       return true;
   }
 }
@@ -211,8 +245,30 @@ export function canRoleUploadEntityAttachments(
         role === "finance"
       );
     case "change_order":
+    case "subcontractor_ipc":
+    case "subcontract_variation":
       return role === "admin" || role === "pm" || role === "tech_office";
+    case "guarantee_insurance":
+      return role === "admin" || role === "pm" || role === "finance";
+    case "purchase_order":
+      return role === "admin" || role === "pm" || role === "procurement";
+    case "supplier_invoice":
+      return (
+        role === "admin" ||
+        role === "pm" ||
+        role === "procurement" ||
+        role === "finance"
+      );
+    case "grn":
+      return (
+        role === "admin" ||
+        role === "pm" ||
+        role === "procurement" ||
+        role === "site_engineer"
+      );
     case "site_daily_log":
+    case "inspection_request":
+    case "project_delay":
       return (
         role === "admin" ||
         role === "pm" ||
@@ -287,12 +343,13 @@ export function sanitizeDisplayFileName(raw: string | null | undefined): string 
 }
 
 export function buildAttachmentStoragePath(
-  projectId: string,
+  projectId: string | null,
   entityType: AttachmentEntityType,
   entityId: string,
   ext: DetectedAttachmentFormat["ext"]
 ): string {
-  return `${projectId.toLowerCase()}/${entityType}/${entityId.toLowerCase()}/${randomUUID().toLowerCase()}.${ext}`;
+  const prefix = projectId === null ? "company" : projectId.toLowerCase();
+  return `${prefix}/${entityType}/${entityId.toLowerCase()}/${randomUUID().toLowerCase()}.${ext}`;
 }
 
 export function computeSha256Hex(buffer: Buffer): string {

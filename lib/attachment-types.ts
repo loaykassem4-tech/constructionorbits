@@ -10,6 +10,12 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "ipc",
   "inspection_request",
   "project_delay",
+  "purchase_order",
+  "grn",
+  "supplier_invoice",
+  "subcontractor_ipc",
+  "subcontract_variation",
+  "guarantee_insurance",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -100,7 +106,7 @@ export const ATTACHMENT_CATEGORY_BADGE_CLASSES: Record<
 
 export interface AttachmentRecord {
   id: string;
-  project_id: string;
+  project_id: string | null;
   entity_type: AttachmentEntityType;
   entity_id: string;
   category: AttachmentCategory;
@@ -183,6 +189,43 @@ export function getCategoriesForEntity(
     }
     return base;
   }
+  if (entityType === "purchase_order") {
+    return ["approval", "general", "drawing", "other"];
+  }
+  if (entityType === "grn") {
+    if (role === "site_engineer") {
+      return [
+        "delivery_note",
+        "general",
+        "site_photo_before",
+        "site_photo_after",
+        "before_photo",
+        "after_photo",
+      ];
+    }
+    return [
+      "delivery_note",
+      "general",
+      "site_photo_before",
+      "site_photo_after",
+      "before_photo",
+      "after_photo",
+      "approval",
+      "other",
+    ];
+  }
+  if (entityType === "supplier_invoice") {
+    return ["invoice", "approval", "delivery_note", "general", "other"];
+  }
+  if (entityType === "subcontractor_ipc") {
+    return ["measurement_sheet", "invoice", "approval", "drawing", "general", "other"];
+  }
+  if (entityType === "subcontract_variation") {
+    return ["approval", "measurement_sheet", "drawing", "general", "other"];
+  }
+  if (entityType === "guarantee_insurance") {
+    return ["approval", "general", "invoice", "other"];
+  }
   return ["measurement_sheet", "approval", "invoice", "drawing", "other", "general"];
 }
 
@@ -193,6 +236,11 @@ export function getAttachmentLockMode(
 ): AttachmentLockMode {
   const status = (entityStatus ?? "").trim().toLowerCase();
   if (!status) {
+    return "locked";
+  }
+
+  if (entityType === "guarantee_insurance") {
+    if (status === "active") return "add_only";
     return "locked";
   }
 
@@ -208,6 +256,17 @@ export function getAttachmentLockMode(
     if (status === "approved_with_comments") {
       return options?.commentsClosed ? "locked" : "add_only";
     }
+    return "locked";
+  }
+
+  if (entityType === "purchase_order") {
+    if (status === "draft") return "writable";
+    if (status === "pending_approval") return "add_only";
+    return "locked";
+  }
+
+  if (entityType === "grn") {
+    if (status === "draft") return "writable";
     return "locked";
   }
 
@@ -270,7 +329,27 @@ export function canRoleUploadEntityAttachments(
         role === "finance"
       );
     case "change_order":
+    case "subcontractor_ipc":
+    case "subcontract_variation":
       return role === "admin" || role === "pm" || role === "tech_office";
+    case "guarantee_insurance":
+      return role === "admin" || role === "pm" || role === "finance";
+    case "purchase_order":
+      return role === "admin" || role === "pm" || role === "procurement";
+    case "supplier_invoice":
+      return (
+        role === "admin" ||
+        role === "pm" ||
+        role === "procurement" ||
+        role === "finance"
+      );
+    case "grn":
+      return (
+        role === "admin" ||
+        role === "pm" ||
+        role === "procurement" ||
+        role === "site_engineer"
+      );
     case "site_daily_log":
     case "inspection_request":
     case "project_delay":
