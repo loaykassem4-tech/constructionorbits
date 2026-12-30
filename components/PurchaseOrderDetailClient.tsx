@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  Printer,
   Send,
 } from "lucide-react";
 import {
@@ -21,7 +22,7 @@ import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
 import { formatNullableNumber, formatRiyadhDate, formatSAR } from "@/lib/format";
-import type { UserRole } from "@/lib/permissions";
+import { hasPermission, type UserRole } from "@/lib/permissions";
 import {
   getCostCategoryLabel,
   getPoStatusBadgeClass,
@@ -126,6 +127,15 @@ export function PurchaseOrderDetailClient({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {hasPermission(userRole, "print:purchase_order") ? (
+            <Link
+              href={`/print/purchase-order/${po.id}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>{isEn ? "Print A4" : "طباعة A4"}</span>
+            </Link>
+          ) : null}
           {canWrite && po.status === "draft" ? (
             <button
               type="button"

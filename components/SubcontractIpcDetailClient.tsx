@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   CreditCard,
   Loader2,
+  Printer,
   Send,
   XCircle,
 } from "lucide-react";
@@ -26,7 +27,7 @@ import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
 import { useLanguage } from "@/components/LanguageProvider";
 import { canRoleUploadEntityAttachments } from "@/lib/attachment-types";
 import { formatNullableNumber, formatSAR } from "@/lib/format";
-import type { UserRole } from "@/lib/permissions";
+import { hasPermission, type UserRole } from "@/lib/permissions";
 import {
   getDeductionTypeLabel,
   getSubcontractIpcStatusBadgeClass,
@@ -189,6 +190,15 @@ export function SubcontractIpcDetailClient({
             <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getSubcontractIpcStatusBadgeClass(ipc.status)}`}>
               {getSubcontractIpcStatusLabel(ipc.status, locale)}
             </span>
+            {hasPermission(userRole, "print:subcontract_ipc") ? (
+              <Link
+                href={`/print/subcontract-ipc/${ipc.id}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground hover:bg-muted"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>{isEn ? "Print A4" : "طباعة A4"}</span>
+              </Link>
+            ) : null}
           </div>
           <p className="text-sm text-muted-foreground">
             {projectLabel} • {ipc.period_from} → {ipc.period_to}

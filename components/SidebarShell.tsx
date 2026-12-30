@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bot,
+  BookUser,
   Building2,
   ClipboardCheck,
   ClipboardList,
@@ -52,6 +53,7 @@ const NAV_ICONS: Record<NavItemDefinition["href"], LucideIcon> = {
   "/procurement/invoices": ReceiptText,
   "/materials": Package,
   "/subcontracts": Handshake,
+  "/subcontractors": BookUser,
   "/guarantees": ShieldCheck,
   "/quotes": FileSpreadsheet,
   "/daily-logs": ClipboardList,

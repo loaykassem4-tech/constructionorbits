@@ -108,6 +108,10 @@ export const PERMISSIONS = [
   "subcontract:approve",
   "subcontract:finance",
   "subcontract:opening_approve",
+  "subcontractors:manage",
+  "subcontractors:ledger",
+  "print:purchase_order",
+  "print:subcontract_ipc",
   "guarantee:read",
   "guarantee:write",
   "guarantee:company_manage",
@@ -402,16 +406,31 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
     granted.add("subcontract:approve");
     granted.add("subcontract:finance");
     granted.add("subcontract:opening_approve");
+    granted.add("subcontractors:manage");
+    granted.add("subcontractors:ledger");
+    granted.add("print:purchase_order");
+    granted.add("print:subcontract_ipc");
   } else if (row.changeOrdersApprove) {
     // pm
     granted.add("subcontract:write");
     granted.add("subcontract:approve");
+    granted.add("subcontractors:manage");
+    granted.add("subcontractors:ledger");
+    granted.add("print:purchase_order");
+    granted.add("print:subcontract_ipc");
   } else if (row.changeOrdersCreate) {
     // tech_office
     granted.add("subcontract:write");
   } else if (row.ipc === "pay") {
     // finance
     granted.add("subcontract:finance");
+    granted.add("subcontractors:manage");
+    granted.add("subcontractors:ledger");
+    granted.add("print:purchase_order");
+    granted.add("print:subcontract_ipc");
+  } else if (row.procurementWrite && !row.changeOrdersCreate) {
+    // procurement
+    granted.add("print:purchase_order");
   }
 
   // Phase 9C: Bank Guarantees & Insurance (ZERO site_engineer access)
@@ -504,6 +523,10 @@ const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "subcontract:approve",
   "subcontract:finance",
   "subcontract:opening_approve",
+  "subcontractors:manage",
+  "subcontractors:ledger",
+  "print:purchase_order",
+  "print:subcontract_ipc",
   "guarantee:read",
   "guarantee:write",
   "guarantee:company_manage",
@@ -537,6 +560,7 @@ export interface NavItemDefinition {
     | "/procurement/grns"
     | "/procurement/invoices"
     | "/subcontracts"
+    | "/subcontractors"
     | "/guarantees"
     | "/quotes"
     | "/daily-logs"
@@ -602,6 +626,12 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     group: "contracts_guarantees",
   },
   {
+    href: "/subcontractors",
+    label: "دليل وكشف حساب المقاولين",
+    requiredPermission: "subcontractors:ledger",
+    group: "contracts_guarantees",
+  },
+  {
     href: "/guarantees",
     label: "الضمانات والتأمين",
     requiredPermission: "guarantee:read",
@@ -654,6 +684,7 @@ export const SIDEBAR_NAV_LABELS_EN: Record<NavItemDefinition["href"], string> = 
   "/procurement/invoices": "Supplier Invoices",
   "/materials": "Material Price Catalog",
   "/subcontracts": "Subcontracts & IPCs",
+  "/subcontractors": "Subcontractors & Ledger",
   "/guarantees": "Guarantees & Insurance",
   "/quotes": "Quote Reviews",
   "/daily-logs": "Daily Site Logs",
