@@ -90,6 +90,9 @@ export const PERMISSIONS = [
   "inspections:read",
   "inspections:write",
   "inspections:decide",
+  "submittals:read",
+  "submittals:write",
+  "submittals:decide",
   "delays:read",
   "delays:write",
   "delays:submit_eot",
@@ -347,6 +350,8 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
   // Phase 8: WIR/MIR Inspections & Site Delays / EOT
   granted.add("inspections:read");
   granted.add("delays:read");
+  // Phase 11B: Drawings & Material Submittals (site_engineer read-only current approved)
+  granted.add("submittals:read");
   if (row.dailyLogs === "create_submit_own") {
     granted.add("inspections:write");
     granted.add("delays:write");
@@ -354,6 +359,8 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
   if (row.dailyLogs === "view_approve") {
     granted.add("inspections:write");
     granted.add("inspections:decide");
+    granted.add("submittals:write");
+    granted.add("submittals:decide");
     granted.add("delays:write");
     granted.add("delays:submit_eot");
   }
@@ -565,6 +572,7 @@ export interface NavItemDefinition {
     | "/quotes"
     | "/daily-logs"
     | "/inspections"
+    | "/submittals"
     | "/delays"
     | "/team"
     | "/assistant"
@@ -653,6 +661,11 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     requiredPermission: "inspections:read",
   },
   {
+    href: "/submittals",
+    label: "المخططات واعتماد المواد (SD/MS)",
+    requiredPermission: "submittals:read",
+  },
+  {
     href: "/delays",
     label: "التأخيرات والتمديد (EOT)",
     requiredPermission: "delays:read",
@@ -689,6 +702,7 @@ export const SIDEBAR_NAV_LABELS_EN: Record<NavItemDefinition["href"], string> = 
   "/quotes": "Quote Reviews",
   "/daily-logs": "Daily Site Logs",
   "/inspections": "Inspections (WIR/MIR)",
+  "/submittals": "Drawings & Submittals (SD/MS)",
   "/delays": "Delays & EOT",
   "/team": "Team & Tasks",
   "/assistant": "AI Assistant",

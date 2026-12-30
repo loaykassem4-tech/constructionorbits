@@ -70,6 +70,25 @@ export interface SubmittalRevisionRow {
   updated_at: string;
 }
 
+export function getSubmittalDisciplineLabel(
+  discipline: SubmittalDiscipline,
+  locale: Locale = "ar"
+): string {
+  const labels: Record<SubmittalDiscipline, { ar: string; en: string }> = {
+    civil: { ar: "مدني", en: "Civil" },
+    architectural: { ar: "معماري", en: "Architectural" },
+    structural: { ar: "إنشائي", en: "Structural" },
+    electrical: { ar: "كهربائي", en: "Electrical" },
+    mechanical: { ar: "ميكانيكي", en: "Mechanical" },
+    plumbing: { ar: "سباكة", en: "Plumbing" },
+    hvac: { ar: "تكييف وتهوية", en: "HVAC" },
+    fire_fighting: { ar: "مكافحة حريق", en: "Fire Fighting" },
+    landscape: { ar: "تنسيق مواقع", en: "Landscape" },
+    other: { ar: "أخرى", en: "Other" },
+  };
+  return labels[discipline][locale];
+}
+
 export function isSubmittalRevisionOverdue(
   rev: Pick<SubmittalRevisionRow, "status" | "required_response_date">,
   todayIso: string

@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthenticatedUserProfile } from "./auth";
-import { getRiyadhLast7DaysRange, isValidUuid } from "./format";
+import { getRiyadhLast7DaysRange, getRiyadhTodayISO, isValidUuid } from "./format";
 import { buildExpiredGuaranteesHref } from "./guarantees";
 import { hasPermission } from "./permissions";
 import { SupabaseConfigError } from "./supabase/errors";
@@ -2201,7 +2201,7 @@ export type AlertRadarSeverity = "critical" | "warning" | "info";
 
 export interface AlertRadarItem {
   id: string;
-  category: "daily_logs" | "boq_margin" | "procurement" | "guarantees";
+  category: "daily_logs" | "boq_margin" | "procurement" | "guarantees" | "submittals";
   severity: AlertRadarSeverity;
   title: string;
   subtitle: string;
@@ -2210,7 +2210,7 @@ export interface AlertRadarItem {
 }
 
 export interface AlertRadarSourceState {
-  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees";
+  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees" | "submittals";
   label: string;
   count: number;
   error?: string;
@@ -2256,6 +2256,10 @@ export async function getAlertRadarData(
     caller.role === "pm" ||
     caller.role === "finance" ||
     caller.role === "procurement";
+  const canReadOverdueSubmittals =
+    caller.role === "admin" ||
+    caller.role === "pm" ||
+    caller.role === "tech_office";
 
   const sources: AlertRadarSourceState[] = [];
   const items: AlertRadarItem[] = [];
@@ -2565,11 +2569,95 @@ export async function getAlertRadarData(
         })()
       : Promise.resolve();
 
+    // 5) Overdue submitted drawings/material submittals (admin, pm, tech_office ONLY — never site_engineer)
+    const submittalsPromise = canReadOverdueSubmittals
+      ? (async () => {
+          try {
+            const todayIso = getRiyadhTodayISO();
+            const subRes = await supabase
+              .from("submittal_revisions")
+              .select(
+                "id, submittal_id, project_id, revision_code, required_response_date",
+                { count: "exact" }
+              )
+              .eq("status", "submitted")
+              .lt("required_response_date", todayIso)
+              .order("required_response_date", { ascending: true })
+              .limit(4);
+
+            if (subRes.error) {
+              throw new Error("Submittals alert query failed");
+            }
+
+            const rows = (subRes.data ?? []) as Array<{
+              id: string;
+              submittal_id: string;
+              project_id: string;
+              revision_code: string;
+              required_response_date: string;
+            }>;
+
+            const parentMap = new Map<
+              string,
+              { submittal_no: string; title: string; submittal_type: string }
+            >();
+            if (rows.length > 0) {
+              const pRes = await supabase
+                .from("submittals")
+                .select("id, submittal_no, title, submittal_type")
+                .in(
+                  "id",
+                  rows.map((r) => r.submittal_id)
+                );
+              for (const p of (pRes.data ?? []) as Array<{
+                id: string;
+                submittal_no: string;
+                title: string;
+                submittal_type: string;
+              }>) {
+                parentMap.set(p.id, p);
+              }
+            }
+
+            sources.push({
+              key: "submittals",
+              label: "الاعتمادات المتأخرة",
+              count: subRes.count ?? 0,
+            });
+
+            for (const row of rows.slice(0, 3)) {
+              const parent = parentMap.get(row.submittal_id);
+              const proj = projectsMap.get(row.project_id);
+              items.push({
+                id: `sub-${row.id}`,
+                category: "submittals",
+                severity: "warning",
+                title: parent
+                  ? `${parent.submittal_no} (${row.revision_code}) — ${parent.title}`
+                  : `اعتماد متأخر (${row.revision_code})`,
+                subtitle: `${proj ? proj.name : "مشروع"} • كان مطلوباً ${row.required_response_date}`,
+                href: `/submittals/${row.submittal_id}`,
+              });
+            }
+          } catch (err) {
+            const msg = getSafeArabicErrorMessage(err);
+            sources.push({
+              key: "submittals",
+              label: "الاعتمادات المتأخرة",
+              count: 0,
+              error: msg,
+            });
+            failedSources.push("الاعتمادات المتأخرة");
+          }
+        })()
+      : Promise.resolve();
+
     await Promise.all([
       dailyLogsPromise,
       boqRiskPromise,
       procurementPromise,
       guaranteesPromise,
+      submittalsPromise,
     ]);
 
     items.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);

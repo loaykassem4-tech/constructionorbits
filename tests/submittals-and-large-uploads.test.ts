@@ -10,9 +10,11 @@ import {
 } from "@/lib/attachments";
 import {
   doesDecisionSupersedePrior,
+  getSubmittalDisciplineLabel,
   isSubmittalRevisionApproved,
   isSubmittalRevisionOverdue,
 } from "@/lib/submittals";
+import { hasPermission } from "@/lib/permissions";
 
 describe("Phase 11B-DB — Submittals, Direct-to-Storage 25 MB Limit & Rules", () => {
   it("enforces 25 MB limit for submittal_revision and preserves 4 MB for standard entities", () => {
@@ -77,5 +79,21 @@ describe("Phase 11B-DB — Submittals, Direct-to-Storage 25 MB Limit & Rules", (
     expect(isSubmittalRevisionApproved("approved_as_noted")).toBe(true);
     expect(isSubmittalRevisionApproved("superseded")).toBe(false);
     expect(isSubmittalRevisionApproved("submitted")).toBe(false);
+  });
+
+  it("exposes localized discipline labels and enforces submittals:* RBAC", () => {
+    expect(getSubmittalDisciplineLabel("electrical", "ar")).toBe("كهربائي");
+    expect(getSubmittalDisciplineLabel("electrical", "en")).toBe("Electrical");
+
+    expect(hasPermission("admin", "submittals:write")).toBe(true);
+    expect(hasPermission("pm", "submittals:decide")).toBe(true);
+    expect(hasPermission("tech_office", "submittals:decide")).toBe(true);
+    expect(hasPermission("site_engineer", "submittals:read")).toBe(true);
+    expect(hasPermission("site_engineer", "submittals:write")).toBe(false);
+    expect(hasPermission("site_engineer", "submittals:decide")).toBe(false);
+    expect(hasPermission("finance", "submittals:read")).toBe(true);
+    expect(hasPermission("finance", "submittals:write")).toBe(false);
+    expect(hasPermission("procurement", "submittals:read")).toBe(true);
+    expect(hasPermission("procurement", "submittals:decide")).toBe(false);
   });
 });

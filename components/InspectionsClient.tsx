@@ -47,6 +47,7 @@ export interface BoqOption {
 
 export function InspectionsClient({
   rows,
+  supersededRevisionIds = [],
   totalCount,
   currentPage,
   pageSize,
@@ -57,6 +58,7 @@ export function InspectionsClient({
   loadError,
 }: {
   rows: InspectionRequestRow[];
+  supersededRevisionIds?: string[];
   totalCount: number;
   currentPage: number;
   pageSize: number;
@@ -82,6 +84,7 @@ export function InspectionsClient({
   const [boqItemId, setBoqItemId] = useState("");
 
   const projectMap = new Map(projects.map((p) => [p.id, p]));
+  const supersededSet = new Set(supersededRevisionIds);
   const filteredBoq = boqOptions.filter((b) => b.project_id === projectId);
 
   const updateFilter = (key: string, value: string) => {
@@ -312,6 +315,13 @@ export function InspectionsClient({
                         {openComments ? (
                           <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/30">
                             {tFieldQa("open_comments_badge", locale)}
+                          </span>
+                        ) : null}
+                        {row.drawing_revision_id &&
+                        supersededSet.has(row.drawing_revision_id) ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-950 ring-1 ring-inset ring-amber-300 dark:bg-amber-500/20 dark:text-amber-200 dark:ring-amber-400/40">
+                            <AlertTriangle className="h-3 w-3" />
+                            {isRtl ? "مخطط مستبدل" : "Superseded Drawing"}
                           </span>
                         ) : null}
                       </div>

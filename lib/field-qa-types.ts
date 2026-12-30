@@ -53,6 +53,7 @@ export interface InspectionRequestRow {
   decided_at: string | null;
   comments_closed_at: string | null;
   comments_closed_by: string | null;
+  drawing_revision_id?: string | null;
   created_at: string;
   updated_at: string;
 }
