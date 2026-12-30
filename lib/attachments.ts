@@ -22,6 +22,7 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "subcontract_variation",
   "guarantee_insurance",
   "submittal_revision",
+  "precon_study",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -186,7 +187,7 @@ export function getAttachmentsMaxBytes(): number {
 }
 
 export function getMaxBytesForEntity(entityType: AttachmentEntityType): number {
-  if (entityType === "submittal_revision") {
+  if (entityType === "submittal_revision" || entityType === "precon_study") {
     return LARGE_ATTACHMENTS_MAX_MB * 1024 * 1024;
   }
   return getAttachmentsMaxBytes();
@@ -206,6 +207,8 @@ export function canRoleViewEntityAttachments(
   entityType: AttachmentEntityType
 ): boolean {
   switch (entityType) {
+    case "precon_study":
+      return role === "admin" || role === "pm" || role === "tech_office";
     case "actual_cost":
     case "ipc":
       return (
@@ -241,6 +244,8 @@ export function canRoleUploadEntityAttachments(
   entityType: AttachmentEntityType
 ): boolean {
   switch (entityType) {
+    case "precon_study":
+      return role === "admin" || role === "pm" || role === "tech_office";
     case "actual_cost":
       // Phase 7 Locked Decision #1: tech_office may upload supporting docs on actual costs
       return (
@@ -260,6 +265,7 @@ export function canRoleUploadEntityAttachments(
     case "subcontractor_ipc":
     case "subcontract_variation":
     case "submittal_revision":
+    case "precon_study":
       return role === "admin" || role === "pm" || role === "tech_office";
     case "guarantee_insurance":
       return role === "admin" || role === "pm" || role === "finance";

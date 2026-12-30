@@ -18,6 +18,7 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "subcontract_variation",
   "guarantee_insurance",
   "submittal_revision",
+  "precon_study",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -242,6 +243,9 @@ export function getCategoriesForEntity(
     }
     return base;
   }
+  if (entityType === "precon_study") {
+    return ["drawing", "general", "measurement_sheet", "approval", "other"];
+  }
   return ["measurement_sheet", "approval", "invoice", "drawing", "other", "general"];
 }
 
@@ -252,6 +256,13 @@ export function getAttachmentLockMode(
 ): AttachmentLockMode {
   const status = (entityStatus ?? "").trim().toLowerCase();
   if (!status) {
+    return "locked";
+  }
+
+  if (entityType === "precon_study") {
+    if (status === "intake" || status === "clarification" || status === "estimation") {
+      return "writable";
+    }
     return "locked";
   }
 
@@ -348,6 +359,7 @@ export function canRoleUploadEntityAttachments(
     case "subcontractor_ipc":
     case "subcontract_variation":
     case "submittal_revision":
+    case "precon_study":
       return role === "admin" || role === "pm" || role === "tech_office";
     case "guarantee_insurance":
       return role === "admin" || role === "pm" || role === "finance";
