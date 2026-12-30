@@ -153,7 +153,14 @@ export function isValidIsoDate(iso: string): boolean {
   );
 }
 
+const ISO_TO_MS_CACHE = new Map<string, number>();
+const MS_TO_ISO_CACHE = new Map<number, string>();
+const DATE_CACHE_LIMIT = 30_000;
+
 export function isoToUtcMs(iso: string): number {
+  const cached = ISO_TO_MS_CACHE.get(iso);
+  if (cached !== undefined) return cached;
+
   const m = ISO_DATE_RE.exec(iso);
   if (!m) {
     throw new CalendarError("INVALID_ISO_DATE", `Invalid ISO date: "${iso}"`);
@@ -170,15 +177,27 @@ export function isoToUtcMs(iso: string): number {
   ) {
     throw new CalendarError("INVALID_ISO_DATE", `Invalid calendar date: "${iso}"`);
   }
+  if (ISO_TO_MS_CACHE.size < DATE_CACHE_LIMIT) {
+    ISO_TO_MS_CACHE.set(iso, ms);
+    MS_TO_ISO_CACHE.set(ms, iso);
+  }
   return ms;
 }
 
 export function utcMsToIso(ms: number): string {
+  const cached = MS_TO_ISO_CACHE.get(ms);
+  if (cached !== undefined) return cached;
+
   const dt = new Date(ms);
   const y = String(dt.getUTCFullYear()).padStart(4, "0");
   const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
   const d = String(dt.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  const iso = `${y}-${m}-${d}`;
+  if (MS_TO_ISO_CACHE.size < DATE_CACHE_LIMIT) {
+    MS_TO_ISO_CACHE.set(ms, iso);
+    ISO_TO_MS_CACHE.set(iso, ms);
+  }
+  return iso;
 }
 
 export function addCalendarDays(iso: string, days: number): string {
@@ -190,7 +209,9 @@ export function diffCalendarDays(a: string, b: string): number {
 }
 
 export function getUtcDayOfWeek(iso: string): number {
-  return new Date(isoToUtcMs(iso)).getUTCDay(); // 0=Sun .. 5=Fri, 6=Sat
+  // 1970-01-01 (day 0) was Thursday (4)
+  const dayIndex = Math.trunc(isoToUtcMs(iso) / MS_PER_DAY);
+  return (((dayIndex + 4) % 7) + 7) % 7;
 }
 
 export function excelSerialToIso(serial: number): string {
@@ -684,8 +705,34 @@ export function addWorkingDays(
     return dateIso;
   }
 
-  const step = n > 0 ? MS_PER_DAY : -MS_PER_DAY;
   let remaining = Math.abs(Math.trunc(n));
+  const dir = n > 0 ? 1 : -1;
+
+  // O(1) full-week jump fast-path for P6 calendars without date exceptions
+  if (
+    calendar.source === "p6" &&
+    calendar.nonWorkingExceptions.size === 0 &&
+    calendar.workingExceptions.size === 0 &&
+    calendar.workingWeekdays.size > 0
+  ) {
+    const perWeek = calendar.workingWeekdays.size;
+    if (remaining > perWeek) {
+      const fullWeeks = Math.floor((remaining - 1) / perWeek);
+      ms += dir * fullWeeks * 7 * MS_PER_DAY;
+      remaining -= fullWeeks * perWeek;
+    }
+    const step = dir * MS_PER_DAY;
+    while (remaining > 0) {
+      ms += step;
+      const dow = new Date(ms).getUTCDay();
+      if (calendar.workingWeekdays.has(dow)) {
+        remaining -= 1;
+      }
+    }
+    return utcMsToIso(ms);
+  }
+
+  const step = dir * MS_PER_DAY;
   let guard = 0;
   const maxGuard = Math.max(MAX_SEARCH_DAYS, remaining * 10 + MAX_SEARCH_DAYS);
 
@@ -740,8 +787,26 @@ export function workingDaysBetween(
   if (aMs === bMs) return 0;
 
   const sign = aMs < bMs ? 1 : -1;
-  const startMs = Math.min(aMs, bMs);
+  let startMs = Math.min(aMs, bMs);
   const endMs = Math.max(aMs, bMs);
+
+  // O(1) full-week jump fast-path for P6 calendars without date exceptions
+  if (
+    calendar.source === "p6" &&
+    calendar.nonWorkingExceptions.size === 0 &&
+    calendar.workingExceptions.size === 0
+  ) {
+    const totalDays = Math.round((endMs - startMs) / MS_PER_DAY);
+    const fullWeeks = Math.floor(totalDays / 7);
+    let count = fullWeeks * calendar.workingWeekdays.size;
+    startMs += fullWeeks * 7 * MS_PER_DAY;
+    for (let ms = startMs; ms < endMs; ms += MS_PER_DAY) {
+      if (calendar.workingWeekdays.has(new Date(ms).getUTCDay())) {
+        count += 1;
+      }
+    }
+    return sign * count;
+  }
 
   let count = 0;
   for (let ms = startMs; ms < endMs; ms += MS_PER_DAY) {
