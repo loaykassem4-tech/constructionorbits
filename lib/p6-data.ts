@@ -36,6 +36,13 @@ export interface P6BatchSummary {
   activated_at: string | null;
 }
 
+export interface P6CalendarRow {
+  p6_clndr_id: string;
+  clndr_name: string;
+  day_hr_cnt: number | null;
+  clndr_data?: string | null;
+}
+
 export interface P6WbsRow {
   p6_wbs_id: string;
   parent_wbs_id: string | null;
@@ -76,6 +83,12 @@ export interface P6ActivityRow {
   is_critical: boolean;
   critical_reason: "float" | "driving" | "both" | null;
   is_near_critical: boolean;
+  cstr_type?: string | null;
+  cstr_date?: string | null;
+  cstr_type2?: string | null;
+  cstr_date2?: string | null;
+  late_start_date?: string | null;
+  late_end_date?: string | null;
 }
 
 export interface P6PredecessorRow {

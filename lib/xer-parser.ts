@@ -55,6 +55,7 @@ export interface XerCalendar {
   p6ClndrId: string;
   clndrName: string;
   dayHrCnt: number | null;
+  clndrData: string | null;
 }
 
 export interface XerWbsNode {
@@ -85,8 +86,14 @@ export interface XerActivity {
   targetEndDate: string | null;
   earlyStartDate: string | null;
   earlyEndDate: string | null;
+  lateStartDate: string | null;
+  lateEndDate: string | null;
   actStartDate: string | null;
   actEndDate: string | null;
+  cstrType: string | null;
+  cstrDate: string | null;
+  cstrType2: string | null;
+  cstrDate2: string | null;
   targetDrtnHrCnt: number | null;
   remainDrtnHrCnt: number | null;
   totalFloatHrCnt: number | null;
@@ -567,10 +574,12 @@ export function parseXerText(
       continue;
     }
     const dayHr = parseNullableNumber(r.day_hr_cnt);
+    const clndrDataRaw = r.clndr_data ?? "";
     calendarMap.set(id, {
       p6ClndrId: id,
       clndrName: (r.clndr_name ?? "").trim() || id,
       dayHrCnt: dayHr !== null && dayHr > 0 ? dayHr : null,
+      clndrData: clndrDataRaw.length > 0 ? clndrDataRaw : null,
     });
   }
   addWarning(
@@ -695,8 +704,14 @@ export function parseXerText(
     const targetEndDate = parseXerDate(r.target_end_date);
     const earlyStartDate = parseXerDate(r.early_start_date);
     const earlyEndDate = parseXerDate(r.early_end_date);
+    const lateStartDate = parseXerDate(r.late_start_date);
+    const lateEndDate = parseXerDate(r.late_end_date);
     const actStartDate = parseXerDate(r.act_start_date);
     const actEndDate = parseXerDate(r.act_end_date);
+    const cstrType = (r.cstr_type ?? "").trim() || null;
+    const cstrDate = parseXerDate(r.cstr_date);
+    const cstrType2 = (r.cstr_type2 ?? "").trim() || null;
+    const cstrDate2 = parseXerDate(r.cstr_date2);
 
     const targetDrtnHrCnt = parseNullableNumber(r.target_drtn_hr_cnt);
     const remainDrtnHrCnt = parseNullableNumber(r.remain_drtn_hr_cnt);
@@ -782,8 +797,14 @@ export function parseXerText(
       targetEndDate,
       earlyStartDate,
       earlyEndDate,
+      lateStartDate,
+      lateEndDate,
       actStartDate,
       actEndDate,
+      cstrType,
+      cstrDate,
+      cstrType2,
+      cstrDate2,
       targetDrtnHrCnt,
       remainDrtnHrCnt,
       totalFloatHrCnt,
