@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthenticatedUserProfile } from "./auth";
 import { getRiyadhLast7DaysRange, getRiyadhTodayISO, isValidUuid } from "./format";
+import { addCalendarDays } from "./saudi-calendar";
 import { buildExpiredGuaranteesHref } from "./guarantees";
 import { hasPermission } from "./permissions";
 import { SupabaseConfigError } from "./supabase/errors";
@@ -2201,7 +2202,7 @@ export type AlertRadarSeverity = "critical" | "warning" | "info";
 
 export interface AlertRadarItem {
   id: string;
-  category: "daily_logs" | "boq_margin" | "procurement" | "guarantees" | "submittals";
+  category: "daily_logs" | "boq_margin" | "procurement" | "guarantees" | "submittals" | "precon";
   severity: AlertRadarSeverity;
   title: string;
   subtitle: string;
@@ -2210,7 +2211,7 @@ export interface AlertRadarItem {
 }
 
 export interface AlertRadarSourceState {
-  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees" | "submittals";
+  key: "daily_logs" | "boq_margin" | "procurement" | "guarantees" | "submittals" | "precon";
   label: string;
   count: number;
   error?: string;
@@ -2652,12 +2653,69 @@ export async function getAlertRadarData(
         })()
       : Promise.resolve();
 
+    // 6) Expiring / expired approved Pre-Construction offers (admin, pm, tech_office ONLY)
+    const preconPromise = canReadOverdueSubmittals
+      ? (async () => {
+          try {
+            const todayIso = getRiyadhTodayISO();
+            const thresholdIso = addCalendarDays(todayIso, 7);
+            const preconRes = await supabase
+              .from("precon_studies")
+              .select("id, study_code, project_name, valid_until", { count: "exact" })
+              .eq("status", "approved")
+              .is("bid_outcome", null)
+              .lte("valid_until", thresholdIso)
+              .order("valid_until", { ascending: true })
+              .limit(4);
+
+            if (preconRes.error) {
+              throw new Error("Precon validity alert query failed");
+            }
+
+            sources.push({
+              key: "precon",
+              label: "عروض ما قبل التنفيذ",
+              count: preconRes.count ?? 0,
+            });
+
+            for (const row of (preconRes.data ?? []) as Array<{
+              id: string;
+              study_code: string;
+              project_name: string;
+              valid_until: string;
+            }>) {
+              const expired = row.valid_until < todayIso;
+              items.push({
+                id: `precon-${row.id}`,
+                category: "precon",
+                severity: expired ? "critical" : "warning",
+                title: `${row.study_code} — ${row.project_name}`,
+                subtitle: expired
+                  ? `انتهت صلاحية العرض في ${row.valid_until}`
+                  : `تنتهي صلاحية العرض في ${row.valid_until}`,
+                href: `/precon/${row.id}`,
+              });
+            }
+          } catch (err) {
+            const msg = getSafeArabicErrorMessage(err);
+            sources.push({
+              key: "precon",
+              label: "عروض ما قبل التنفيذ",
+              count: 0,
+              error: msg,
+            });
+            failedSources.push("عروض ما قبل التنفيذ");
+          }
+        })()
+      : Promise.resolve();
+
     await Promise.all([
       dailyLogsPromise,
       boqRiskPromise,
       procurementPromise,
       guaranteesPromise,
       submittalsPromise,
+      preconPromise,
     ]);
 
     items.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);

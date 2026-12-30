@@ -93,6 +93,9 @@ export const PERMISSIONS = [
   "submittals:read",
   "submittals:write",
   "submittals:decide",
+  "precon:read",
+  "precon:write",
+  "precon:approve",
   "delays:read",
   "delays:write",
   "delays:submit_eot",
@@ -115,6 +118,9 @@ export const PERMISSIONS = [
   "subcontractors:ledger",
   "print:purchase_order",
   "print:subcontract_ipc",
+  "precon:read",
+  "precon:write",
+  "precon:approve",
   "guarantee:read",
   "guarantee:write",
   "guarantee:company_manage",
@@ -361,8 +367,14 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
     granted.add("inspections:decide");
     granted.add("submittals:write");
     granted.add("submittals:decide");
+    granted.add("precon:read");
+    granted.add("precon:write");
     granted.add("delays:write");
     granted.add("delays:submit_eot");
+  }
+  if (row.users === "manage" || row.changeOrdersApprove) {
+    // admin, pm
+    granted.add("precon:approve");
   }
 
   // Phase 9A: 3-Way Matching (PO -> GRN -> Supplier Invoice)
@@ -534,6 +546,9 @@ const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "subcontractors:ledger",
   "print:purchase_order",
   "print:subcontract_ipc",
+  "precon:read",
+  "precon:write",
+  "precon:approve",
   "guarantee:read",
   "guarantee:write",
   "guarantee:company_manage",
@@ -573,6 +588,7 @@ export interface NavItemDefinition {
     | "/daily-logs"
     | "/inspections"
     | "/submittals"
+    | "/precon"
     | "/delays"
     | "/team"
     | "/assistant"
@@ -666,6 +682,11 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     requiredPermission: "submittals:read",
   },
   {
+    href: "/precon",
+    label: "استوديو ما قبل التنفيذ",
+    requiredPermission: "precon:read",
+  },
+  {
     href: "/delays",
     label: "التأخيرات والتمديد (EOT)",
     requiredPermission: "delays:read",
@@ -703,6 +724,7 @@ export const SIDEBAR_NAV_LABELS_EN: Record<NavItemDefinition["href"], string> = 
   "/daily-logs": "Daily Site Logs",
   "/inspections": "Inspections (WIR/MIR)",
   "/submittals": "Drawings & Submittals (SD/MS)",
+  "/precon": "Pre-Construction Studio",
   "/delays": "Delays & EOT",
   "/team": "Team & Tasks",
   "/assistant": "AI Assistant",
