@@ -103,6 +103,11 @@ export const PERMISSIONS = [
   "supplier_invoice:approve",
   "supplier_invoice:pay",
   "supplier_invoice:void",
+  "subcontract:read",
+  "subcontract:write",
+  "subcontract:approve",
+  "subcontract:finance",
+  "subcontract:opening_approve",
   "quotes:read",
   "quotes:write",
   "assistant:use",
@@ -382,6 +387,29 @@ function derivePermissionsFromRow(row: RoleMatrixRow): ReadonlySet<Permission> {
     granted.add("supplier_invoice:pay");
   }
 
+  // Phase 9B: Subcontractor Contracts, Variations, Opening Balances & IPCs (ZERO site_engineer access)
+  if (row.projects !== "no") {
+    // admin, pm, tech_office, finance, procurement
+    granted.add("subcontract:read");
+  }
+  if (row.users === "manage") {
+    // admin
+    granted.add("subcontract:write");
+    granted.add("subcontract:approve");
+    granted.add("subcontract:finance");
+    granted.add("subcontract:opening_approve");
+  } else if (row.changeOrdersApprove) {
+    // pm
+    granted.add("subcontract:write");
+    granted.add("subcontract:approve");
+  } else if (row.changeOrdersCreate) {
+    // tech_office
+    granted.add("subcontract:write");
+  } else if (row.ipc === "pay") {
+    // finance
+    granted.add("subcontract:finance");
+  }
+
   // Quotes
   if (row.quotes === "full" || row.quotes === "read") {
     granted.add("quotes:read");
@@ -452,6 +480,11 @@ const SITE_ENGINEER_REDIRECT_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "supplier_invoice:approve",
   "supplier_invoice:pay",
   "supplier_invoice:void",
+  "subcontract:read",
+  "subcontract:write",
+  "subcontract:approve",
+  "subcontract:finance",
+  "subcontract:opening_approve",
   "quotes:read",
   "quotes:write",
   "assistant:use",
@@ -468,7 +501,7 @@ export function shouldRedirectSiteEngineerToDailyLogs(
   );
 }
 
-export type NavGroupKey = "procurement";
+export type NavGroupKey = "procurement" | "contracts_guarantees";
 
 export interface NavItemDefinition {
   href:
@@ -480,6 +513,7 @@ export interface NavItemDefinition {
     | "/procurement/purchase-orders"
     | "/procurement/grns"
     | "/procurement/invoices"
+    | "/subcontracts"
     | "/quotes"
     | "/daily-logs"
     | "/inspections"
@@ -538,6 +572,12 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemDefinition[] = [
     group: "procurement",
   },
   {
+    href: "/subcontracts",
+    label: "عقود ومستخلصات المقاولين",
+    requiredPermission: "subcontract:read",
+    group: "contracts_guarantees",
+  },
+  {
     href: "/quotes",
     label: "مراجعة عروض الأسعار",
     requiredPermission: "quotes:read",
@@ -583,6 +623,7 @@ export const SIDEBAR_NAV_LABELS_EN: Record<NavItemDefinition["href"], string> = 
   "/procurement/grns": "Goods Receipts (GRN)",
   "/procurement/invoices": "Supplier Invoices",
   "/materials": "Material Price Catalog",
+  "/subcontracts": "Subcontracts & IPCs",
   "/quotes": "Quote Reviews",
   "/daily-logs": "Daily Site Logs",
   "/inspections": "Inspections (WIR/MIR)",

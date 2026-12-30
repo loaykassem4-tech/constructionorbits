@@ -1799,7 +1799,7 @@ export async function getProjectActualCosts(
     const { data, count, error } = await supabase
       .from("actual_costs")
       .select(
-        "id, project_id, boq_item_id, cost_date, category, description, amount, reference_no, is_accrued, is_installed, status, created_by, approved_by, created_at, source_supplier_invoice_id, is_reversal",
+        "id, project_id, boq_item_id, cost_date, category, description, amount, reference_no, is_accrued, is_installed, status, created_by, approved_by, created_at, source_supplier_invoice_id, source_subcontractor_ipc_id, is_reversal",
         { count: "exact" }
       )
       .eq("project_id", projectId)
@@ -1838,6 +1838,10 @@ export async function getProjectActualCosts(
       source_supplier_invoice_id:
         typeof row.source_supplier_invoice_id === "string"
           ? row.source_supplier_invoice_id
+          : null,
+      source_subcontractor_ipc_id:
+        typeof row.source_subcontractor_ipc_id === "string"
+          ? row.source_subcontractor_ipc_id
           : null,
       is_reversal: Boolean(row.is_reversal),
     }));

@@ -12,6 +12,7 @@ import {
   ClockAlert,
   FileSpreadsheet,
   FolderKanban,
+  Handshake,
   HardHat,
   LayoutDashboard,
   LogOut,
@@ -49,6 +50,7 @@ const NAV_ICONS: Record<NavItemDefinition["href"], LucideIcon> = {
   "/procurement/grns": PackageCheck,
   "/procurement/invoices": ReceiptText,
   "/materials": Package,
+  "/subcontracts": Handshake,
   "/quotes": FileSpreadsheet,
   "/daily-logs": ClipboardList,
   "/inspections": ClipboardCheck,
@@ -171,8 +173,12 @@ export function SidebarShell({
           const procurementItems = permittedItems.filter(
             (i) => i.group === "procurement"
           );
+          const contractsItems = permittedItems.filter(
+            (i) => i.group === "contracts_guarantees"
+          );
           const rendered: React.ReactNode[] = [];
           let procurementRendered = false;
+          let contractsRendered = false;
 
           const renderLink = (item: NavItemDefinition) => {
             const Icon = NAV_ICONS[item.href];
@@ -213,6 +219,23 @@ export function SidebarShell({
                       {isRtl ? "المشتريات" : "Procurement"}
                     </p>
                     {procurementItems.map(renderLink)}
+                  </div>
+                );
+              }
+              continue;
+            }
+            if (item.group === "contracts_guarantees") {
+              if (!contractsRendered) {
+                contractsRendered = true;
+                rendered.push(
+                  <div
+                    key="group-contracts-guarantees"
+                    className="my-2 space-y-1 border-b border-sidebar-border/70 pb-2"
+                  >
+                    <p className="px-3.5 pb-1 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+                      {isRtl ? "العقود والضمانات" : "Contracts & Guarantees"}
+                    </p>
+                    {contractsItems.map(renderLink)}
                   </div>
                 );
               }

@@ -17,6 +17,8 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "purchase_order",
   "grn",
   "supplier_invoice",
+  "subcontractor_ipc",
+  "subcontract_variation",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -203,6 +205,8 @@ export function canRoleViewEntityAttachments(
     case "change_order":
     case "purchase_order":
     case "supplier_invoice":
+    case "subcontractor_ipc":
+    case "subcontract_variation":
       return (
         role === "admin" ||
         role === "pm" ||
@@ -239,6 +243,8 @@ export function canRoleUploadEntityAttachments(
         role === "finance"
       );
     case "change_order":
+    case "subcontractor_ipc":
+    case "subcontract_variation":
       return role === "admin" || role === "pm" || role === "tech_office";
     case "purchase_order":
       return role === "admin" || role === "pm" || role === "procurement";

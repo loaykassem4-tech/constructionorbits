@@ -13,6 +13,8 @@ export const ATTACHMENT_ENTITY_TYPES = [
   "purchase_order",
   "grn",
   "supplier_invoice",
+  "subcontractor_ipc",
+  "subcontract_variation",
 ] as const;
 
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
@@ -214,6 +216,12 @@ export function getCategoriesForEntity(
   if (entityType === "supplier_invoice") {
     return ["invoice", "approval", "delivery_note", "general", "other"];
   }
+  if (entityType === "subcontractor_ipc") {
+    return ["measurement_sheet", "invoice", "approval", "drawing", "general", "other"];
+  }
+  if (entityType === "subcontract_variation") {
+    return ["approval", "measurement_sheet", "drawing", "general", "other"];
+  }
   return ["measurement_sheet", "approval", "invoice", "drawing", "other", "general"];
 }
 
@@ -312,6 +320,8 @@ export function canRoleUploadEntityAttachments(
         role === "finance"
       );
     case "change_order":
+    case "subcontractor_ipc":
+    case "subcontract_variation":
       return role === "admin" || role === "pm" || role === "tech_office";
     case "purchase_order":
       return role === "admin" || role === "pm" || role === "procurement";

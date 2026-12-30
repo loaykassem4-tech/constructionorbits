@@ -401,6 +401,20 @@ export function ActualCostsClient({
                               ) : null}
                             </div>
                           ) : null}
+                          {cost.source_subcontractor_ipc_id ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-900 ring-1 ring-inset ring-indigo-300 dark:bg-indigo-500/15 dark:text-indigo-200 dark:ring-indigo-400/30">
+                                {isEn
+                                  ? "Auto-posted (Subcontractor IPC)"
+                                  : "مرحّل تلقائياً (مستخلص مقاول باطن)"}
+                              </span>
+                              {cost.is_reversal ? (
+                                <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800 ring-1 ring-inset ring-rose-300 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-400/30">
+                                  {isEn ? "Reversal" : "قيد عكسي"}
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted-foreground">
@@ -417,6 +431,15 @@ export function ActualCostsClient({
                           >
                             <span>
                               {isEn ? "View Invoice" : "عرض الفاتورة"}
+                            </span>
+                          </Link>
+                        ) : cost.source_subcontractor_ipc_id ? (
+                          <Link
+                            href="/subcontracts"
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-muted dark:text-accent"
+                          >
+                            <span>
+                              {isEn ? "View Subcontracts" : "عرض عقود الباطن"}
                             </span>
                           </Link>
                         ) : (

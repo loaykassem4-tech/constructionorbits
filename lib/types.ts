@@ -659,6 +659,7 @@ export interface ActualCostRow {
   approved_by: string | null;
   created_at: string | null;
   source_supplier_invoice_id?: string | null;
+  source_subcontractor_ipc_id?: string | null;
   is_reversal?: boolean;
 }
 
