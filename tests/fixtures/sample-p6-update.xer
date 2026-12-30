@@ -1,0 +1,40 @@
+ERMHDR	20.12	2026-01-10	Project	Planner	Planner	dbxDatabaseNoName	Project Management	SAR
+%T	PROJECT
+%F	proj_id	proj_short_name	plan_start_date	plan_end_date	scd_end_date	last_recalc_date
+%R	1001	RUH-TOWER-01	2026-01-03 08:00	2026-01-24 17:00	2026-01-22 17:00	2026-01-10 08:00
+%T	CALENDAR
+%F	clndr_id	clndr_name	day_hr_cnt	clndr_data
+%R	C1	Site 6d 8h Sat-Thu	8	(0||CalendarData()(0||DaysOfWeek()(0||1()(0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)()))(0||2()(0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)()))(0||3()(0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)()))(0||4()(0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)()))(0||5()(0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)()))(0||6())(0||7()(0||0(s|08:00|f|12:00)())(0||1(s|13:00|f|17:00)())))(0||Exceptions()(0||0(d|46040)())))
+%R	C2	Office 5d 8h Sun-Thu	8	(0||CalendarData()(0||DaysOfWeek()(0||1()(0||0(s|08:00|f|16:00)()))(0||2()(0||0(s|08:00|f|16:00)()))(0||3()(0||0(s|08:00|f|16:00)()))(0||4()(0||0(s|08:00|f|16:00)()))(0||5()(0||0(s|08:00|f|16:00)()))(0||6())(0||7()))(0||Exceptions()))
+%T	PROJWBS
+%F	wbs_id	proj_id	parent_wbs_id	proj_node_flag	wbs_short_name	wbs_name
+%R	W1	1001		Y	RUH	Riyadh Tower Substructure
+%R	W2	1001	W1	N	SUB	Substructure Works
+%R	W3	1001	W1	N	ENG	Engineering Submittals
+%T	TASK
+%F	task_id	proj_id	wbs_id	clndr_id	task_code	task_name	task_type	status_code	target_start_date	target_end_date	early_start_date	early_end_date	late_start_date	late_end_date	act_start_date	act_end_date	target_drtn_hr_cnt	remain_drtn_hr_cnt	total_float_hr_cnt	free_float_hr_cnt	driving_path_flag	cstr_type	cstr_date	cstr_type2	cstr_date2
+%R	T1	1001	W2	C1	M0010	Project Start	TT_Mile	TK_Complete	2026-01-03 08:00	2026-01-03 08:00	2026-01-03 08:00	2026-01-03 08:00			2026-01-03 08:00	2026-01-03 08:00	0	0			N				
+%R	T2	1001	W2	C1	A1010	Site Mobilization	TT_Task	TK_Complete	2026-01-03 08:00	2026-01-08 17:00	2026-01-03 08:00	2026-01-08 17:00			2026-01-03 08:00	2026-01-08 17:00	48	0			N				
+%R	T3	1001	W2	C1	A1020	Excavation and Shoring	TT_Task	TK_Active	2026-01-07 08:00	2026-01-12 17:00	2026-01-07 08:00	2026-01-12 17:00	2026-01-11 08:00	2026-01-13 17:00	2026-01-07 08:00		40	24	8	0	Y				
+%R	T4	1001	W2	C1	A1030	Blinding and Waterproofing	TT_Task	TK_NotStart	2026-01-14 08:00	2026-01-17 17:00	2026-01-14 08:00	2026-01-17 17:00	2026-01-15 08:00	2026-01-19 17:00			24	24	8	0	Y				
+%R	T5	1001	W2	C1	A1040	Raft Concrete Pour	TT_Task	TK_NotStart	2026-01-19 08:00	2026-01-22 17:00	2026-01-19 08:00	2026-01-22 17:00	2026-01-20 08:00	2026-01-24 17:00			32	32	8	0	Y				
+%R	T6	1001	W2	C1	A1050	MEP Sleeves and Embeds	TT_Task	TK_NotStart	2026-01-21 08:00	2026-01-22 17:00	2026-01-21 08:00	2026-01-22 17:00	2026-01-22 08:00	2026-01-24 17:00			16	16	8	0	Y				
+%R	T7	1001	W3	C2	E1010	Shop Drawing Approval	TT_Task	TK_NotStart	2026-01-11 08:00	2026-01-12 16:00	2026-01-11 08:00	2026-01-12 16:00	2026-01-18 08:00	2026-01-19 16:00			16	16	40	32	N	CS_MSOA	2026-01-11 08:00		
+%R	T8	1001	W2	C1	M1000	Substructure Handover	TT_FinMile	TK_NotStart	2026-01-22 17:00	2026-01-22 17:00	2026-01-22 17:00	2026-01-22 17:00	2026-01-24 17:00	2026-01-24 17:00			0	0	8	0	Y				
+%R	T9	1001	W2	C1	A1060	Temporary Hoarding Removal	TT_Task	TK_NotStart	2026-01-19 08:00	2026-01-20 17:00	2026-01-19 08:00	2026-01-20 17:00	2026-01-21 08:00	2026-01-22 17:00			16	16	16	16	N	CS_MEOB	2026-01-22 17:00		
+%R	T10	1001	W2	C1	L1000	Site Supervision LOE	TT_LOE	TK_Active	2026-01-03 08:00	2026-01-22 17:00	2026-01-03 08:00	2026-01-22 17:00			2026-01-03 08:00		136	88			N				
+%T	TASKPRED
+%F	task_id	pred_task_id	pred_type	lag_hr_cnt
+%R	T2	T1	PR_FS	0
+%R	T3	T2	PR_SS	24
+%R	T4	T3	PR_FS	8
+%R	T5	T4	PR_FS	0
+%R	T5	T7	PR_FS	0
+%R	T6	T4	PR_SS	8
+%R	T6	T5	PR_FF	0
+%R	T8	T5	PR_FS	0
+%R	T8	T6	PR_FS	0
+%R	T9	T5	PR_SF	16
+%R	T10	T2	PR_SS	0
+%R	T8	T10	PR_FF	0
+%E
