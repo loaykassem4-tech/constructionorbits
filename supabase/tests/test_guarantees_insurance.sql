@@ -30,6 +30,7 @@ DECLARE
   v_cnt bigint;
   v_failed boolean;
   v_err text;
+  v_sqlstate text;
   v_parsed record;
 BEGIN
   -- Seed users
@@ -118,10 +119,22 @@ BEGIN
   IF NOT v_failed THEN RAISE EXCEPTION 'PM-RELEASE FAILED: pm must be blocked from release'; END IF;
 
   v_failed := false;
+  v_sqlstate := NULL;
   BEGIN
     PERFORM public.claim_guarantee(v_bg1_id, 10000, 'PM trying claim');
-  EXCEPTION WHEN OTHERS THEN v_failed := true; END;
+  EXCEPTION WHEN OTHERS THEN v_failed := true; v_sqlstate := SQLSTATE; END;
   IF NOT v_failed THEN RAISE EXCEPTION 'PM-CLAIM FAILED: pm must be blocked from claim'; END IF;
+
+  v_failed := false;
+  v_sqlstate := NULL;
+  v_err := NULL;
+  BEGIN
+    PERFORM public.cancel_guarantee(v_bg1_id, 'PM trying cancel project BG');
+  EXCEPTION WHEN OTHERS THEN v_failed := true; v_sqlstate := SQLSTATE; v_err := SQLERRM; END;
+  IF NOT v_failed OR v_sqlstate IS DISTINCT FROM '42501' THEN
+    RAISE EXCEPTION 'PM-CANCEL FAILED: expected 42501 on project-level cancel, got % (%)',
+      COALESCE(v_sqlstate, 'none'), COALESCE(v_err, 'none');
+  END IF;
 
   IF app_private.can_upload_entity_attachment('guarantee_insurance', v_ins_co_id) THEN
     RAISE EXCEPTION 'PM-COMPANY-UPLOAD FAILED: pm must NOT upload to company-level insurance';
