@@ -229,7 +229,6 @@ function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
 
 async function callGeminiWithRetry(
   url: string,
-  apiKey: string,
   body: string
 ): Promise<Response> {
   const controller = new AbortController();
@@ -243,7 +242,6 @@ async function callGeminiWithRetry(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
         },
         body,
         signal: controller.signal,
@@ -437,7 +435,7 @@ export async function POST(request: NextRequest) {
   }
 
   const model = process.env.GEMINI_BOQ_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const requestBody = JSON.stringify({
     systemInstruction: {
@@ -459,7 +457,7 @@ export async function POST(request: NextRequest) {
   // 7) Call Gemini API with timeout and limited retries for 429/503
   let geminiResponse: Response;
   try {
-    geminiResponse = await callGeminiWithRetry(endpoint, apiKey, requestBody);
+    geminiResponse = await callGeminiWithRetry(endpoint, requestBody);
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       return errorJson(
