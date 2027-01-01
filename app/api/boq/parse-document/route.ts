@@ -476,6 +476,9 @@ export async function POST(request: NextRequest) {
   }
 
   if (!geminiResponse.ok) {
+    const errText = await geminiResponse.text().catch(() => "");
+    console.error("GEMINI_ERROR:", geminiResponse.status, model, errText);
+
     if (geminiResponse.status === 429) {
       return errorJson(
         "AI_RATE_LIMITED",
@@ -492,7 +495,7 @@ export async function POST(request: NextRequest) {
     }
     return errorJson(
       "AI_REQUEST_FAILED",
-      "فشل تحليل المستند عبر خدمة الذكاء الاصطناعي.",
+      `فشل تحليل المستند (${geminiResponse.status}): ${errText.slice(0, 150)}`,
       502
     );
   }
