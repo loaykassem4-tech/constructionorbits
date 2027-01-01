@@ -11,7 +11,7 @@ const NO_STORE_HEADERS = {
 } as const;
 
 const DEFAULT_MAX_UPLOAD_MB = 4;
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
 const GEMINI_TIMEOUT_MS = 50_000;
 const GEMINI_MAX_RETRIES = 2;
 const MULTIPART_OVERHEAD_BYTES = 256 * 1024;
