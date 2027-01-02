@@ -24,6 +24,8 @@ import {
   linkSubcontractorContractAction,
   updateSubcontractorAction,
 } from "@/app/(dashboard)/subcontractors/actions";
+import { SubcontractorPerformanceTab } from "@/components/SubcontractorPerformanceTab";
+import { SubcontractorPricingTab } from "@/components/SubcontractorPricingTab";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
   asWorkbookSheet,
@@ -38,6 +40,12 @@ import {
   type SubcontractorContractLedgerRow,
   type SubcontractorRow,
 } from "@/lib/subcontractor-ledger";
+import type {
+  SubcontractorEvaluationRow,
+  SubcontractorPriceHistoryRow,
+  SubcontractorQuoteRow,
+  SubcontractorScorecardRow,
+} from "@/lib/subcontracts";
 
 interface LinkableContractSummary {
   id: string;
@@ -60,22 +68,40 @@ export function SubcontractorsLedgerClient({
   ledgerRows,
   contracts,
   projects,
+  scorecardRows = [],
+  evaluations = [],
+  priceHistory = [],
+  quotes = [],
   canManage,
+  canWriteEval = false,
+  canApproveEval = false,
+  canViewPricing = false,
   schemaMissing,
+  phase1bSchemaMissing = false,
 }: {
   subcontractors: SubcontractorRow[];
   ledgerRows: SubcontractorContractLedgerRow[];
   contracts: LinkableContractSummary[];
   projects: ProjectOption[];
+  scorecardRows?: SubcontractorScorecardRow[];
+  evaluations?: SubcontractorEvaluationRow[];
+  priceHistory?: SubcontractorPriceHistoryRow[];
+  quotes?: SubcontractorQuoteRow[];
   canManage: boolean;
+  canWriteEval?: boolean;
+  canApproveEval?: boolean;
+  canViewPricing?: boolean;
   schemaMissing: boolean;
+  phase1bSchemaMissing?: boolean;
 }) {
   const router = useRouter();
   const { locale } = useLanguage();
   const isEn = locale === "en";
   const [isPending, startTransition] = useTransition();
 
-  const [activeTab, setActiveTab] = useState<"ledger" | "master">("ledger");
+  const [activeTab, setActiveTab] = useState<
+    "ledger" | "master" | "performance" | "pricing"
+  >("ledger");
   const [projectFilter, setProjectFilter] = useState("");
   const [subFilter, setSubFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -489,6 +515,32 @@ export function SubcontractorsLedgerClient({
             : "دليل المقاولين والربط اليدوي"}{" "}
           ({subcontractors.length})
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("performance")}
+          className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+            activeTab === "performance"
+              ? "bg-primary text-primary-foreground"
+              : "bg-muted text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {isEn ? "Performance & Evaluations" : "التقييم والأداء"} (
+          {evaluations.length})
+        </button>
+        {canViewPricing ? (
+          <button
+            type="button"
+            onClick={() => setActiveTab("pricing")}
+            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+              activeTab === "pricing"
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {isEn ? "Pricing & Comparison" : "الأسعار والمقارنة"} (
+            {priceHistory.length})
+          </button>
+        ) : null}
       </div>
 
       {/* TAB 1: SUBCONTRACTOR LEDGER */}
@@ -827,7 +879,7 @@ export function SubcontractorsLedgerClient({
             </div>
           )}
         </div>
-      ) : (
+      ) : activeTab === "master" ? (
         /* TAB 2: SUBCONTRACTOR MASTER & MANUAL CONTRACT LINKING */
         <div className="space-y-6">
           {/* Subcontractors Master Table */}
@@ -1030,7 +1082,32 @@ export function SubcontractorsLedgerClient({
             </table>
           </div>
         </div>
-      )}
+      ) : activeTab === "performance" ? (
+        <SubcontractorPerformanceTab
+          subcontractors={subcontractors}
+          scorecardRows={scorecardRows}
+          evaluations={evaluations}
+          contracts={contracts}
+          projects={projects}
+          canManage={canManage}
+          canWriteEval={canWriteEval}
+          canApproveEval={canApproveEval}
+          isEn={isEn}
+          schemaMissing={phase1bSchemaMissing}
+          onNotice={setNotice}
+        />
+      ) : canViewPricing ? (
+        <SubcontractorPricingTab
+          subcontractors={subcontractors}
+          scorecardRows={scorecardRows}
+          priceHistory={priceHistory}
+          quotes={quotes}
+          projects={projects}
+          isEn={isEn}
+          schemaMissing={phase1bSchemaMissing}
+          onNotice={setNotice}
+        />
+      ) : null}
 
       {/* Modal: Create / Edit Subcontractor */}
       {modalOpen ? (

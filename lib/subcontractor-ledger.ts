@@ -13,6 +13,10 @@ export interface SubcontractorRow {
   contact_email: string | null;
   notes: string | null;
   is_active: boolean;
+  classification_status?: "preferred" | "approved" | "watch" | "blacklisted";
+  classification_notes?: string | null;
+  classification_updated_at?: string | null;
+  classification_updated_by?: string | null;
   created_by: string;
   updated_by: string;
   created_at: string;
