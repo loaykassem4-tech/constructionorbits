@@ -41,6 +41,7 @@ function handleRpcError(
 
 export async function createSubcontractorContractAction(input: {
   projectId: string;
+  subcontractorId?: string | null;
   subcontractorName: string;
   subcontractorVatNo?: string | null;
   tradeSpecialty?: string | null;
@@ -63,7 +64,11 @@ export async function createSubcontractorContractAction(input: {
   if (!isValidUuid(input.projectId)) {
     return { ok: false, message: "معرف المشروع غير صالح." };
   }
-  if (!input.subcontractorName.trim()) {
+  const subcontractorId = input.subcontractorId?.trim() || null;
+  if (subcontractorId && !isValidUuid(subcontractorId)) {
+    return { ok: false, message: "معرف المقاول المختار من الدليل غير صالح." };
+  }
+  if (!input.subcontractorName.trim() && !subcontractorId) {
     return { ok: false, message: "اسم مقاول الباطن مطلوب." };
   }
   if (input.vatPct > 0 && !input.subcontractorVatNo?.trim()) {
@@ -86,14 +91,125 @@ export async function createSubcontractorContractAction(input: {
       p_lines: input.lines,
       p_cutoff_date: input.cutoffDate?.trim() || null,
       p_notes: input.notes?.trim() || null,
+      p_subcontractor_id: subcontractorId,
     });
     if (error) return handleRpcError(error);
     const row = data as { id?: string } | null;
     revalidatePath("/subcontracts");
+    revalidatePath("/subcontractors");
     return {
       ok: true,
       message: "تم إنشاء مسودة عقد مقاول الباطن بنجاح.",
       id: typeof row?.id === "string" ? row.id : undefined,
+    };
+  } catch {
+    return { ok: false, message: "تعذر الاتصال بالخادم." };
+  }
+}
+
+export async function updateSubcontractorContractDraftAction(input: {
+  contractId: string;
+  expectedStatus: string;
+  subcontractorId?: string | null;
+  subcontractorName: string;
+  subcontractorVatNo?: string | null;
+  tradeSpecialty?: string | null;
+  advancePct: number;
+  retentionPct: number;
+  vatPct: number;
+  cutoffDate?: string | null;
+  notes?: string | null;
+  lines: Array<{
+    boq_line_uid: string;
+    description: string;
+    unit: string;
+    contract_qty: number;
+    unit_rate_sar: number;
+  }>;
+}): Promise<SubcontractActionResult> {
+  const auth = await requireActionPermission("subcontract:write");
+  if (!auth.ok) return { ok: false, message: auth.error };
+
+  if (!isValidUuid(input.contractId)) {
+    return { ok: false, message: "معرف العقد غير صالح." };
+  }
+  const subcontractorId = input.subcontractorId?.trim() || null;
+  if (subcontractorId && !isValidUuid(subcontractorId)) {
+    return { ok: false, message: "معرف المقاول المختار من الدليل غير صالح." };
+  }
+  if (!input.subcontractorName.trim() && !subcontractorId) {
+    return { ok: false, message: "اسم مقاول الباطن مطلوب." };
+  }
+  if (input.vatPct > 0 && !input.subcontractorVatNo?.trim()) {
+    return {
+      ok: false,
+      message: "الرقم الضريبي مطلوب عند تطبيق ضريبة قيمة مضافة 15%.",
+    };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc(
+      "update_subcontractor_contract_draft",
+      {
+        p_contract_id: input.contractId,
+        p_expected_status: input.expectedStatus,
+        p_subcontractor_name: input.subcontractorName.trim(),
+        p_subcontractor_vat_no: input.subcontractorVatNo?.trim() || null,
+        p_trade_specialty: input.tradeSpecialty?.trim() || null,
+        p_advance_pct: input.advancePct,
+        p_retention_pct: input.retentionPct,
+        p_vat_pct: input.vatPct,
+        p_lines: input.lines,
+        p_cutoff_date: input.cutoffDate?.trim() || null,
+        p_notes: input.notes?.trim() || null,
+        p_subcontractor_id: subcontractorId,
+      }
+    );
+    if (error) return handleRpcError(error);
+    const row = data as { id?: string } | null;
+    revalidatePath("/subcontracts");
+    revalidatePath("/subcontractors");
+    revalidatePath(`/subcontracts/${input.contractId}`);
+    return {
+      ok: true,
+      message: "تم تحديث مسودة عقد مقاول الباطن بنجاح.",
+      id: typeof row?.id === "string" ? row.id : input.contractId,
+    };
+  } catch {
+    return { ok: false, message: "تعذر الاتصال بالخادم." };
+  }
+}
+
+export async function deleteSubcontractorContractDraftAction(input: {
+  contractId: string;
+  expectedStatus: string;
+  reason?: string | null;
+}): Promise<SubcontractActionResult> {
+  const auth = await requireActionPermission("subcontract:write");
+  if (!auth.ok) return { ok: false, message: auth.error };
+
+  if (!isValidUuid(input.contractId)) {
+    return { ok: false, message: "معرف العقد غير صالح." };
+  }
+
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.rpc(
+      "cancel_or_delete_subcontractor_contract_draft",
+      {
+        p_contract_id: input.contractId,
+        p_expected_status: input.expectedStatus,
+        p_reason: input.reason?.trim() || null,
+      }
+    );
+    if (error) return handleRpcError(error);
+    revalidatePath("/subcontracts");
+    revalidatePath("/subcontractors");
+    revalidatePath(`/subcontracts/${input.contractId}`);
+    return {
+      ok: true,
+      message: "تم حذف مسودة عقد مقاول الباطن بنجاح.",
     };
   } catch {
     return { ok: false, message: "تعذر الاتصال بالخادم." };

@@ -70,7 +70,7 @@ export default async function SubcontractDetailPage({
   if (contractRes.error || !contractRes.data) notFound();
   const contract = contractRes.data as SubcontractorContractRow;
 
-  const [projRes, compRes, boqRes, apgRes] = await Promise.all([
+  const [projRes, compRes, boqRes, apgRes, subsRes] = await Promise.all([
     supabase
       .from("projects")
       .select("project_code, name")
@@ -93,6 +93,11 @@ export default async function SubcontractDetailPage({
       .eq("direction", "received_from_subcontractor")
       .eq("category", "advance_payment")
       .eq("status", "active"),
+    supabase
+      .from("subcontractors")
+      .select("id, name_ar, name_en, vat_number")
+      .eq("is_active", true)
+      .order("name_ar", { ascending: true }),
   ]);
 
   const rawBoqs = (boqRes.data ?? []) as Array<{
@@ -119,6 +124,16 @@ export default async function SubcontractDetailPage({
       ipcs={(ipcsRes.data ?? []) as SubcontractorIpcRow[]}
       comparisons={(compRes.data ?? []) as SubcontractorVsClientComparisonRow[]}
       boqOptions={latestBoqs}
+      subcontractors={
+        subsRes.error
+          ? []
+          : ((subsRes.data ?? []) as Array<{
+              id: string;
+              name_ar: string;
+              name_en: string | null;
+              vat_number: string | null;
+            }>)
+      }
       projectLabel={projectLabel}
       currentUserId={user.id}
       userRole={user.role}

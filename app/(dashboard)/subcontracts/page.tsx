@@ -17,7 +17,7 @@ export default async function SubcontractsPage() {
   });
   const supabase = await createSupabaseServerClient();
 
-  const [contractsRes, projectsRes, boqRes, ipcsRes, advRes, relRes] =
+  const [contractsRes, projectsRes, boqRes, ipcsRes, advRes, relRes, subsRes] =
     await Promise.all([
       supabase
         .from("subcontractor_contracts")
@@ -42,6 +42,11 @@ export default async function SubcontractsPage() {
       supabase
         .from("subcontractor_retention_releases")
         .select("contract_id, amount_sar"),
+      supabase
+        .from("subcontractors")
+        .select("id, name_ar, name_en, vat_number")
+        .eq("is_active", true)
+        .order("name_ar", { ascending: true }),
     ]);
 
   const rawBoqs = (boqRes.data ?? []) as Array<{
@@ -80,10 +85,10 @@ export default async function SubcontractsPage() {
     "contract_id" | "amount_sar"
   >[];
 
-  const totalContractValue = contracts.reduce(
-    (s, c) => s + Number(c.contract_value_sar || 0),
-    0
-  );
+  const approvedContractStatuses = new Set(["active", "completed", "terminated"]);
+  const totalContractValue = contracts
+    .filter((c) => approvedContractStatuses.has(c.status))
+    .reduce((s, c) => s + Number(c.contract_value_sar || 0), 0);
   const totalCertified = approvedIpcs.reduce(
     (s, i) => s + Number(i.current_gross_sar || 0),
     0
@@ -115,6 +120,16 @@ export default async function SubcontractsPage() {
         }>
       }
       boqOptions={latestBoqs}
+      subcontractors={
+        subsRes.error
+          ? []
+          : ((subsRes.data ?? []) as Array<{
+              id: string;
+              name_ar: string;
+              name_en: string | null;
+              vat_number: string | null;
+            }>)
+      }
       kpis={{
         totalContractValue,
         totalCertified,

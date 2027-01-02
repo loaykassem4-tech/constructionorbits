@@ -41,6 +41,13 @@ interface BoqOption {
   unit: string | null;
 }
 
+interface SubcontractorDirectoryOption {
+  id: string;
+  name_ar: string;
+  name_en: string | null;
+  vat_number: string | null;
+}
+
 interface DraftLine {
   key: string;
   boq_line_uid: string;
@@ -65,12 +72,14 @@ export function SubcontractsClient({
   contracts,
   projects,
   boqOptions,
+  subcontractors = [],
   kpis,
   canWrite,
 }: {
   contracts: SubcontractorContractRow[];
   projects: ProjectOption[];
   boqOptions: BoqOption[];
+  subcontractors?: SubcontractorDirectoryOption[];
   kpis: {
     totalContractValue: number;
     totalCertified: number;
@@ -96,6 +105,7 @@ export function SubcontractsClient({
   const [formError, setFormError] = useState<string | null>(null);
 
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const [selectedSubId, setSelectedSubId] = useState("");
   const [subName, setSubName] = useState("");
   const [vatNo, setVatNo] = useState("");
   const [trade, setTrade] = useState("");
@@ -188,6 +198,7 @@ export function SubcontractsClient({
       try {
         const res = await createSubcontractorContractAction({
           projectId,
+          subcontractorId: selectedSubId || null,
           subcontractorName: subName,
           subcontractorVatNo: vatNo || null,
           tradeSpecialty: trade || null,
@@ -274,10 +285,13 @@ export function SubcontractsClient({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
           <p className="text-xs text-muted-foreground">
-            {isEn ? "Total Contract Value" : "إجمالي قيمة العقود"}
+            {isEn ? "Total Approved Contracts" : "إجمالي العقود المعتمدة"}
           </p>
           <p className="mt-1 text-xl font-bold text-foreground tabular-nums">
             {formatSAR(kpis.totalContractValue, "0", locale)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {isEn ? "Excludes drafts & pending" : "باستثناء المسودات وبانتظار الاعتماد"}
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
@@ -466,6 +480,44 @@ export function SubcontractsClient({
                     ))}
                   </select>
                 </div>
+                {subcontractors.length > 0 ? (
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-semibold">
+                      {isEn
+                        ? "Registered Subcontractor Directory (optional)"
+                        : "اختيار من دليل المقاولين المسجلين (اختياري)"}
+                    </label>
+                    <select
+                      value={selectedSubId}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        setSelectedSubId(id);
+                        if (!id) return;
+                        const matched = subcontractors.find((s) => s.id === id);
+                        if (matched) {
+                          setSubName(matched.name_ar);
+                          if (matched.vat_number) {
+                            setVatNo(matched.vat_number);
+                          }
+                        }
+                      }}
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="">
+                        {isEn
+                          ? "— Enter a new subcontractor manually —"
+                          : "— إدخال اسم مقاول جديد يدوياً —"}
+                      </option>
+                      {subcontractors.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name_ar}
+                          {s.name_en ? ` (${s.name_en})` : ""}
+                          {s.vat_number ? ` — VAT: ${s.vat_number}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
                 <div>
                   <label className="mb-1 block text-xs font-semibold">{isEn ? "Subcontractor Name" : "اسم مقاول الباطن"}</label>
                   <input

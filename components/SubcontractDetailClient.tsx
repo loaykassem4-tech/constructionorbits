@@ -11,8 +11,10 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  Pencil,
   Plus,
   Send,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -21,11 +23,13 @@ import {
   approveSubcontractorContractAction,
   createSubcontractVariationAction,
   createSubcontractorIpcAction,
+  deleteSubcontractorContractDraftAction,
   recordSubcontractorAdvanceAction,
   releaseSubcontractorRetentionAction,
   setSubcontractOpeningBalancesAction,
   submitSubcontractVariationAction,
   submitSubcontractorContractAction,
+  updateSubcontractorContractDraftAction,
   type SubcontractActionResult,
 } from "@/app/(dashboard)/subcontracts/actions";
 import { EntityAttachmentsPanel } from "@/components/EntityAttachmentsPanel";
@@ -58,6 +62,22 @@ interface BoqOption {
   unit: string | null;
 }
 
+interface SubcontractorDirectoryOption {
+  id: string;
+  name_ar: string;
+  name_en: string | null;
+  vat_number: string | null;
+}
+
+interface DraftEditLine {
+  key: string;
+  boq_line_uid: string;
+  description: string;
+  unit: string;
+  contract_qty: string;
+  unit_rate_sar: string;
+}
+
 export function SubcontractDetailClient({
   contract,
   lines,
@@ -67,6 +87,7 @@ export function SubcontractDetailClient({
   ipcs,
   comparisons,
   boqOptions,
+  subcontractors = [],
   projectLabel,
   currentUserId,
   userRole,
@@ -86,6 +107,7 @@ export function SubcontractDetailClient({
   ipcs: SubcontractorIpcRow[];
   comparisons: SubcontractorVsClientComparisonRow[];
   boqOptions: BoqOption[];
+  subcontractors?: SubcontractorDirectoryOption[];
   projectLabel: string;
   currentUserId: string;
   userRole: UserRole;
@@ -154,6 +176,46 @@ export function SubcontractDetailClient({
   const [dedAmt, setDedAmt] = useState("");
   const [dedReason, setDedReason] = useState("");
   const [dedReducesCost, setDedReducesCost] = useState(true);
+
+  const [editDraftOpen, setEditDraftOpen] = useState(false);
+  const [editSubId, setEditSubId] = useState(contract.subcontractor_id ?? "");
+  const [editSubName, setEditSubName] = useState(contract.subcontractor_name);
+  const [editVatNo, setEditVatNo] = useState(contract.subcontractor_vat_no ?? "");
+  const [editTrade, setEditTrade] = useState(contract.trade_specialty ?? "");
+  const [editAdvancePct, setEditAdvancePct] = useState(String(contract.advance_pct));
+  const [editRetentionPct, setEditRetentionPct] = useState(String(contract.retention_pct));
+  const [editVatPct, setEditVatPct] = useState(String(contract.vat_pct));
+  const [editCutoffDate, setEditCutoffDate] = useState(contract.cutoff_date ?? "");
+  const [editNotes, setEditNotes] = useState(contract.notes ?? "");
+  const [editLines, setEditLines] = useState<DraftEditLine[]>([]);
+  const [editFormError, setEditFormError] = useState<string | null>(null);
+
+  const [deleteDraftOpen, setDeleteDraftOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+
+  const openEditDraftModal = () => {
+    setEditSubId(contract.subcontractor_id ?? "");
+    setEditSubName(contract.subcontractor_name);
+    setEditVatNo(contract.subcontractor_vat_no ?? "");
+    setEditTrade(contract.trade_specialty ?? "");
+    setEditAdvancePct(String(contract.advance_pct));
+    setEditRetentionPct(String(contract.retention_pct));
+    setEditVatPct(String(contract.vat_pct));
+    setEditCutoffDate(contract.cutoff_date ?? "");
+    setEditNotes(contract.notes ?? "");
+    setEditLines(
+      lines.map((l) => ({
+        key: l.id,
+        boq_line_uid: l.boq_line_uid,
+        description: l.description,
+        unit: l.unit,
+        contract_qty: String(l.contract_qty),
+        unit_rate_sar: String(l.unit_rate_sar),
+      }))
+    );
+    setEditFormError(null);
+    setEditDraftOpen(true);
+  };
 
   const approvedIpcs = useMemo(
     () => ipcs.filter((i) => i.status === "approved" || i.status === "paid"),
@@ -239,22 +301,45 @@ export function SubcontractDetailClient({
 
         <div className="flex flex-wrap gap-2">
           {canWrite && contract.status === "draft" ? (
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() =>
-                runAction(() =>
-                  submitSubcontractorContractAction({
-                    contractId: contract.id,
-                    expectedStatus: contract.status,
-                  })
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60"
-            >
-              {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-              <span>{isEn ? "Submit Contract" : "إرسال العقد للاعتماد"}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={openEditDraftModal}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-60"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>{isEn ? "Edit Draft" : "تعديل المسودة"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => {
+                  setDeleteReason("");
+                  setDeleteDraftOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-300/80 bg-red-50 px-4 py-2 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-60 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{isEn ? "Delete Draft" : "حذف المسودة"}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() =>
+                  runAction(() =>
+                    submitSubcontractorContractAction({
+                      contractId: contract.id,
+                      expectedStatus: contract.status,
+                    })
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+              >
+                {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                <span>{isEn ? "Submit Contract" : "إرسال العقد للاعتماد"}</span>
+              </button>
+            </>
           ) : null}
 
           {canApprove && contract.status === "submitted" ? (
@@ -884,6 +969,354 @@ export function SubcontractDetailClient({
                 className="rounded-xl bg-primary px-3.5 py-2 font-semibold text-primary-foreground disabled:opacity-60"
               >
                 {isEn ? "Create Draft IPC" : "إنشاء مسودة المستخلص"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Edit Draft Contract Modal */}
+      {editDraftOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <h2 className="text-lg font-bold text-foreground">
+                {isEn ? "Edit Draft Subcontract" : "تعديل مسودة عقد مقاول الباطن"}
+              </h2>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setEditDraftOpen(false)}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setEditFormError(null);
+                const parsedLines: Array<{
+                  boq_line_uid: string;
+                  description: string;
+                  unit: string;
+                  contract_qty: number;
+                  unit_rate_sar: number;
+                }> = [];
+                for (const l of editLines) {
+                  const qty = Number(l.contract_qty);
+                  const rate = Number(l.unit_rate_sar);
+                  if (
+                    !l.boq_line_uid ||
+                    !l.description.trim() ||
+                    !l.unit.trim() ||
+                    !Number.isFinite(qty) ||
+                    qty <= 0 ||
+                    !Number.isFinite(rate) ||
+                    rate < 0
+                  ) {
+                    setEditFormError(
+                      isEn
+                        ? "Complete all contract lines with a BOQ link, positive qty, and valid rate."
+                        : "يرجى إكمال جميع بنود العقد مع ربطها ببند BOQ وكمية موجبة وسعر صالح."
+                    );
+                    return;
+                  }
+                  parsedLines.push({
+                    boq_line_uid: l.boq_line_uid,
+                    description: l.description.trim(),
+                    unit: l.unit.trim(),
+                    contract_qty: qty,
+                    unit_rate_sar: rate,
+                  });
+                }
+                const numVat = Number(editVatPct);
+                if (numVat > 0 && !editVatNo.trim()) {
+                  setEditFormError(
+                    isEn
+                      ? "VAT registration number is required when VAT is 15%."
+                      : "الرقم الضريبي للمقاول مطلوب عند تطبيق ضريبة 15%."
+                  );
+                  return;
+                }
+                runAction(
+                  () =>
+                    updateSubcontractorContractDraftAction({
+                      contractId: contract.id,
+                      expectedStatus: contract.status,
+                      subcontractorId: editSubId || null,
+                      subcontractorName: editSubName,
+                      subcontractorVatNo: editVatNo || null,
+                      tradeSpecialty: editTrade || null,
+                      advancePct: Number(editAdvancePct) || 0,
+                      retentionPct: Number(editRetentionPct) || 0,
+                      vatPct: numVat,
+                      cutoffDate: editCutoffDate || null,
+                      notes: editNotes || null,
+                      lines: parsedLines,
+                    }),
+                  () => setEditDraftOpen(false)
+                );
+              }}
+              className="mt-4 space-y-4"
+            >
+              {editFormError ? (
+                <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+                  {editFormError}
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {subcontractors.length > 0 ? (
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-semibold">
+                      {isEn
+                        ? "Registered Subcontractor Directory (optional)"
+                        : "اختيار من دليل المقاولين المسجلين (اختياري)"}
+                    </label>
+                    <select
+                      value={editSubId}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        setEditSubId(id);
+                        if (!id) return;
+                        const matched = subcontractors.find((s) => s.id === id);
+                        if (matched) {
+                          setEditSubName(matched.name_ar);
+                          if (matched.vat_number) setEditVatNo(matched.vat_number);
+                        }
+                      }}
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="">
+                        {isEn
+                          ? "— Enter subcontractor name manually —"
+                          : "— إدخال اسم مقاول يدوياً —"}
+                      </option>
+                      {subcontractors.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name_ar}
+                          {s.name_en ? ` (${s.name_en})` : ""}
+                          {s.vat_number ? ` — VAT: ${s.vat_number}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    {isEn ? "Subcontractor Name" : "اسم مقاول الباطن"}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editSubName}
+                    onChange={(e) => setEditSubName(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    {isEn ? "VAT Number (required if 15%)" : "الرقم الضريبي (مطلوب عند 15%)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={editVatNo}
+                    onChange={(e) => setEditVatNo(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    {isEn ? "Trade / Specialty" : "التخصص"}
+                  </label>
+                  <input
+                    type="text"
+                    value={editTrade}
+                    onChange={(e) => setEditTrade(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    {isEn ? "Opening Cut-off Date (optional)" : "تاريخ القطع (اختياري)"}
+                  </label>
+                  <input
+                    type="date"
+                    value={editCutoffDate}
+                    onChange={(e) => setEditCutoffDate(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">{isEn ? "Advance %" : "مقدم %"}</label>
+                    <input type="number" min="0" max="50" step="0.01" value={editAdvancePct} onChange={(e) => setEditAdvancePct(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm tabular-nums" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">{isEn ? "Retention %" : "ضمان %"}</label>
+                    <input type="number" min="0" max="20" step="0.01" value={editRetentionPct} onChange={(e) => setEditRetentionPct(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm tabular-nums" />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">{isEn ? "VAT %" : "ضريبة %"}</label>
+                    <select value={editVatPct} onChange={(e) => setEditVatPct(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm tabular-nums">
+                      <option value="15">15%</option>
+                      <option value="0">0%</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold">{isEn ? "BOQ-Linked Contract Lines" : "بنود العقد المرتبطة بـ BOQ"}</h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditLines((prev) => [
+                        ...prev,
+                        {
+                          key: `${Date.now()}-${Math.random()}`,
+                          boq_line_uid: "",
+                          description: "",
+                          unit: "m",
+                          contract_qty: "",
+                          unit_rate_sar: "",
+                        },
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/60 px-3 py-1.5 text-xs font-semibold"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{isEn ? "Add Line" : "إضافة بند"}</span>
+                  </button>
+                </div>
+
+                {editLines.map((line, idx) => (
+                  <div key={line.key} className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-muted/30 p-3 sm:grid-cols-12">
+                    <div className="sm:col-span-4">
+                      <select
+                        value={line.boq_line_uid}
+                        onChange={(e) => {
+                          const uid = e.target.value;
+                          const matched = boqOptions.find((b) => b.line_uid === uid);
+                          setEditLines((prev) =>
+                            prev.map((l, i) =>
+                              i === idx
+                                ? {
+                                    ...l,
+                                    boq_line_uid: uid,
+                                    description: l.description || matched?.title || "",
+                                    unit: matched?.unit || l.unit,
+                                  }
+                                : l
+                            )
+                          );
+                        }}
+                        required
+                        className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs"
+                      >
+                        <option value="">{isEn ? "Select BOQ line..." : "اختر بند BOQ..."}</option>
+                        {boqOptions.map((b) => (
+                          <option key={b.line_uid} value={b.line_uid}>
+                            {b.item_code} — {b.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <input type="text" placeholder={isEn ? "Description" : "الوصف"} value={line.description} onChange={(e) => setEditLines((prev) => prev.map((l, i) => (i === idx ? { ...l, description: e.target.value } : l)))} required className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs" />
+                    </div>
+                    <div className="sm:col-span-1">
+                      <input type="text" placeholder={isEn ? "Unit" : "الوحدة"} value={line.unit} onChange={(e) => setEditLines((prev) => prev.map((l, i) => (i === idx ? { ...l, unit: e.target.value } : l)))} required className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs" />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <input type="number" step="any" min="0.0001" placeholder={isEn ? "Qty" : "الكمية"} value={line.contract_qty} onChange={(e) => setEditLines((prev) => prev.map((l, i) => (i === idx ? { ...l, contract_qty: e.target.value } : l)))} required className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs tabular-nums" />
+                    </div>
+                    <div className="sm:col-span-2 flex items-center gap-1">
+                      <input type="number" step="any" min="0" placeholder={isEn ? "Rate" : "الفئة"} value={line.unit_rate_sar} onChange={(e) => setEditLines((prev) => prev.map((l, i) => (i === idx ? { ...l, unit_rate_sar: e.target.value } : l)))} required className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs tabular-nums" />
+                      {editLines.length > 1 ? (
+                        <button type="button" onClick={() => setEditLines((prev) => prev.filter((_, i) => i !== idx))} className="rounded-lg p-1.5 text-danger hover:bg-danger/10">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <textarea value={editNotes} onChange={(e) => setEditNotes(e.target.value)} rows={2} placeholder={isEn ? "Notes (optional)" : "ملاحظات (اختياري)"} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={isPending} onClick={() => setEditDraftOpen(false)} className="rounded-xl border border-border px-4 py-2 text-xs font-semibold">
+                  {isEn ? "Cancel" : "إلغاء"}
+                </button>
+                <button type="submit" disabled={isPending} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-60">
+                  {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  <span>{isEn ? "Save Changes" : "حفظ التعديلات"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Delete Draft Confirmation Modal */}
+      {deleteDraftOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl space-y-4 text-xs">
+            <h3 className="text-base font-bold text-foreground">
+              {isEn ? "Delete Draft Subcontract?" : "تأكيد حذف مسودة العقد"}
+            </h3>
+            <p className="text-muted-foreground leading-relaxed">
+              {isEn
+                ? `Are you sure you want to permanently delete draft contract ${contract.contract_no}? This action is logged in the audit trail.`
+                : `هل أنت متأكد من حذف مسودة العقد ${contract.contract_no} نهائياً؟ سيتم توثيق الحذف في سجل التدقيق (audit_logs).`}
+            </p>
+            <div>
+              <label className="mb-1 block font-semibold">
+                {isEn ? "Reason (optional)" : "السبب (اختياري)"}
+              </label>
+              <textarea
+                rows={2}
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                placeholder={isEn ? "Optional deletion reason..." : "سبب حذف المسودة (اختياري)..."}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => setDeleteDraftOpen(false)}
+                className="rounded-xl border border-border px-3.5 py-2 font-semibold"
+              >
+                {isEn ? "Cancel" : "إلغاء"}
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() =>
+                  runAction(
+                    () =>
+                      deleteSubcontractorContractDraftAction({
+                        contractId: contract.id,
+                        expectedStatus: contract.status,
+                        reason: deleteReason || null,
+                      }),
+                    () => {
+                      setDeleteDraftOpen(false);
+                      router.push("/subcontracts");
+                    }
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                <span>{isEn ? "Confirm Delete" : "تأكيد الحذف"}</span>
               </button>
             </div>
           </div>

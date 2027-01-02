@@ -33,6 +33,7 @@ export interface SubcontractorContractRow {
   id: string;
   project_id: string;
   contract_no: string;
+  subcontractor_id?: string | null;
   subcontractor_name: string;
   subcontractor_vat_no: string | null;
   trade_specialty: string | null;
